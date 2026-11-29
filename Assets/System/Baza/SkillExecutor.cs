@@ -13,6 +13,17 @@ public class SkillExecutor : MonoBehaviour
     public static SkillExecutor instance;
     [SerializeField] private GameObject mageUltimateLaser;
     private const string StageSummonSkill = "summon_zombie1";
+    private const string WarriorUltimate = "ult_warrior";
+    // Laser attack starts emitting at .3s, with two .1s particle bursts per damage hit.
+    private const int MageLaserHits = 5;
+    private const float MageLaserStartDelay = .3f;
+    private const float MageLaserHitInterval = .2f;
+    private const float WarriorSpinDistance = .8f;
+    private const float WarriorSpinRadius = 1.8f;
+    private const int WarriorSpinStartFrame = 21;
+    private const int WarriorSpinEndFrame = 57;
+    // Hammer sweep on each turn of charVideo_armoured's ult clip.
+    private static readonly int[] WarriorSpinHitFrames = { 23, 32, 42, 51 };
     public event Func<RObj, string, bool> StageEnemySummon;
 
     public Transform summonPos1;
@@ -233,7 +244,7 @@ public class SkillExecutor : MonoBehaviour
         }
 
         if (overPos == default && IsDarkHeroUltimate(skl.dbObj.ID))
-            return ExecuteDarkHeroUltimate(who, skl, targ, overCd);
+            return ExecuteDarkHeroUltimate(who, skl, targ, overCd, reqTag, except);
 
         var ll = ResourceHolder.instance.GetMeSkillEtc(who.dbObj, skl.dbObj.ID);
         int projSpawnType = 0;
@@ -520,12 +531,13 @@ public class SkillExecutor : MonoBehaviour
     }
 
     internal static bool IsDarkHeroUltimate(string id) =>
-        id == "ult_thief" || id == "ult_warrior" || id == "ult_mage";
+        id == "ult_thief" || id == WarriorUltimate || id == "ult_mage";
 
     private static bool IsUltimateParticipantActive(RObj unit) =>
         unit?.main != null && unit.main.activeInHierarchy && unit.GetPar("health") > 0;
 
-    private ExecReso ExecuteDarkHeroUltimate(RObj caster, RObj skill, List<RObj> targets, bool overCd)
+    private ExecReso ExecuteDarkHeroUltimate(RObj caster, RObj skill, List<RObj> targets, bool overCd,
+        string reqTag, List<RObj> except)
     {
         if (!IsUltimateParticipantActive(caster) || (!overCd && skill.GetPar("cd") > 0) ||
             caster.visMain == null || !caster.visMain.TryGetComponent<UiLoopVideo>(out var video) ||
@@ -533,8 +545,21 @@ public class SkillExecutor : MonoBehaviour
 
         targets.RemoveAll(target => !IsUltimateParticipantActive(target));
         if (targets.Count == 0) return ExecReso.NO_TARGETS;
-        int count = Mathf.Min(targets.Count, Mathf.Max(1, (int)skill.GetPar("targets")));
-        targets = targets.GetRange(0, count);
+        var approachTarget = targets[0];
+        bool spinning = skill.dbObj.ID == WarriorUltimate;
+        if (spinning)
+        {
+            Vector3 start = Vector3.LerpUnclamped(caster.main.transform.position, approachTarget.Position,
+                ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.naprig_prc));
+            // Raise and frame the enemies the hammer can reach along the spin.
+            targets.RemoveAll(target => !WarriorSpinHitFrames.Any(frame =>
+                MainStates.instance.GetDistance(WarriorSpinPosition(start, frame), target, out _) <= WarriorSpinRadius));
+        }
+        else
+        {
+            int count = Mathf.Min(targets.Count, Mathf.Max(1, (int)skill.GetPar("targets")));
+            targets = targets.GetRange(0, count);
+        }
 
         float manaCost = skill.GetPar("manacost") * (1 + caster.GetPar("mana_reduction") / 100f);
         if (manaCost > 0) caster.ChangePar("mana", -manaCost);
@@ -546,13 +571,60 @@ public class SkillExecutor : MonoBehaviour
         void StartUltimate()
         {
             if (animator != null) animator.SetState("ult", autoIdle: false);
-            video.Play("ult");
-            StartCoroutine(PlayDarkHeroUltimate(caster, skill, targets, video, animator, approach));
+            if (spinning)
+            {
+                video.PlayFrameSynced("ult");
+                StartCoroutine(PlayWarriorSpin(caster, skill, video, animator, reqTag, except));
+            }
+            else
+            {
+                video.Play("ult");
+                StartCoroutine(PlayDarkHeroUltimate(caster, skill, targets, video, animator, approach));
+            }
         }
-        if (approach) MainStates.instance.DoNaprig(caster, targets[0], StartUltimate, attackAnimation: "ult");
+        if (approach) MainStates.instance.DoNaprig(caster, approachTarget, StartUltimate, attackAnimation: "ult");
         else StartUltimate();
         EventManager.INV("skill_casted", new ArgPass { who = caster, who2 = skill, what1 = "primary", whats = targets });
         return ExecReso.OK;
+    }
+
+    private static Vector3 WarriorSpinPosition(Vector3 start, long frame)
+    {
+        float progress = Mathf.InverseLerp(WarriorSpinStartFrame, WarriorSpinEndFrame, frame);
+        return start + Vector3.right * (WarriorSpinDistance * Mathf.SmoothStep(0f, 1f, progress));
+    }
+
+    private IEnumerator PlayWarriorSpin(RObj caster, RObj skill, UiLoopVideo video, XDanimator animator,
+        string reqTag, List<RObj> except)
+    {
+        using var action = UnitActionTracker.Begin(caster);
+        Vector3 start = caster.main.transform.position;
+        float deadline = Time.unscaledTime + video.GetAnimationDuration("ult") + 5f;
+        int nextHit = 0;
+        while (IsUltimateParticipantActive(caster) && video != null && video.isActiveAndEnabled &&
+               Time.unscaledTime < deadline)
+        {
+            if (animator != null && animator.prevState != "ult") yield break;
+            if (video.TryGetAnimationFrame("ult", out long frame))
+            {
+                while (nextHit < WarriorSpinHitFrames.Length && frame >= WarriorSpinHitFrames[nextHit])
+                {
+                    Vector3 hitPosition = WarriorSpinPosition(start, WarriorSpinHitFrames[nextHit++]);
+                    caster.main.transform.position = caster.Position = hitPosition;
+                    foreach (var target in GetAllTargets(caster, skill, reqTag, except: except))
+                    {
+                        if (target.it != ItemType.monster || !IsUltimateParticipantActive(target) ||
+                            MainStates.instance.GetDistance(hitPosition, target, out _) > WarriorSpinRadius) continue;
+                        MainStates.instance.DealDamage(target, skill);
+                        if (!IsUltimateParticipantActive(caster)) yield break;
+                    }
+                }
+
+                caster.main.transform.position = caster.Position = WarriorSpinPosition(start, frame);
+            }
+            if (video.IsAnimationFinished("ult")) yield break;
+            yield return null;
+        }
     }
 
     private IEnumerator PlayDarkHeroUltimate(RObj caster, RObj skill, List<RObj> targets,
@@ -561,22 +633,33 @@ public class SkillExecutor : MonoBehaviour
         using var action = UnitActionTracker.Begin(caster);
         float impactTime = Mathf.Max(0, skill.GetPar("ult_impact_ms")) / 1000f;
         float deadline = Time.unscaledTime + video.GetAnimationDuration("ult") + 5f;
-        bool hit = false;
+        bool mage = skill.dbObj.ID == "ult_mage";
+        bool castStarted = false;
+        bool damageStarted = false;
+        float damageAt = float.PositiveInfinity;
         while (IsUltimateParticipantActive(caster) && video != null && video.isActiveAndEnabled)
         {
             if (animator != null && animator.prevState != "ult") yield break;
             bool finished = video.IsAnimationFinished("ult") || Time.unscaledTime >= deadline;
-            if (!hit && (finished || video.HasReachedAnimationTime("ult", impactTime)))
+            if (!castStarted && (finished || video.HasReachedAnimationTime("ult", impactTime)))
             {
-                hit = true;
+                castStarted = true;
+                damageAt = Time.time + (mage ? MageLaserStartDelay : 0f);
+                if (mage)
+                    foreach (var target in targets)
+                        if (IsUltimateParticipantActive(target)) SpawnMageUltimateLaser(target);
+            }
+            if (!damageStarted && Time.time >= damageAt)
+            {
+                damageStarted = true;
                 foreach (var target in targets)
                 {
                     if (!IsUltimateParticipantActive(target)) continue;
-                    if (skill.dbObj.ID == "ult_mage") SpawnMageUltimateLaser(target);
-                    MainStates.instance.DealDamage(target, skill);
+                    if (mage) MainStates.instance.DealDamage(target, skill, MageLaserHits, MageLaserHitInterval);
+                    else MainStates.instance.DealDamage(target, skill);
                 }
             }
-            if (finished)
+            if (finished && damageStarted)
             {
                 if (!approach)
                 {

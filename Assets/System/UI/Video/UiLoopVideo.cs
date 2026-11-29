@@ -85,10 +85,12 @@ public sealed class UiLoopVideo : MonoBehaviour
 
     public void HoldFirstFrame(string anim) => ChangeAnimation(anim, true, holdFirstFrame: true);
 
-    public void PlayFrameSyncedAttack()
+    public void PlayFrameSyncedAttack() => PlayFrameSynced("attack");
+
+    public void PlayFrameSynced(string anim)
     {
-        Play("attack");
-        var player = pendingName == "attack" ? pending : currentName == "attack" ? current : null;
+        Play(anim);
+        var player = pendingName == anim ? pending : currentName == anim ? current : null;
         if (player == null || !player.canSetSkipOnDrop || player == frameSyncedPlayer) return;
         RestoreFrameSkipping();
         frameSyncedPlayer = player;
@@ -148,6 +150,12 @@ public sealed class UiLoopVideo : MonoBehaviour
     public bool HasReachedAnimationTime(string anim, float seconds) =>
         IsAnimationVisible(anim) && current.frameRate > 0 &&
         current.frame >= Mathf.RoundToInt(seconds * current.frameRate);
+
+    public bool TryGetAnimationFrame(string anim, out long frame)
+    {
+        frame = IsAnimationVisible(anim) ? current.frame : -1;
+        return frame >= 0;
+    }
 
     public bool IsAnimationMovementReady(string anim)
     {

@@ -3136,7 +3136,9 @@ public class MainStates : MonoBehaviour
         return f;
     }
     
-    public void DealDamage(RObj a, RObj skl)
+    public void DealDamage(RObj a, RObj skl) => DealDamage(a, skl, 1, 0f);
+
+    internal void DealDamage(RObj a, RObj skl, int hits, float hitInterval)
     {
         //when two chests collide ?
         if (skl.owner == null) return;
@@ -3345,14 +3347,14 @@ public class MainStates : MonoBehaviour
             if (tg > 0)
             {
                 var hh = a.timedBuffs.Find(x => x.dbObj.pars.ContainsKey("guard"));
-                DealDamage(hh.owner, skl);
+                DealDamage(hh.owner, skl, hits, hitInterval);
                 return;
             }
             
             var tr = a.GetPar("reflect_prc");
             if (tr > 0)
             {
-                DealDamage(skl.owner, skl);
+                DealDamage(skl.owner, skl, hits, hitInterval);
             }
             
             
@@ -3458,8 +3460,7 @@ public class MainStates : MonoBehaviour
         }
         //
         
-        if (wasCrit)
-            a.SetPar("was_crit", 1);
+
 
         atk = (int)atk;
         
@@ -3468,7 +3469,14 @@ public class MainStates : MonoBehaviour
             atk *= (1 + heal_amplify / 100);
         }
         
-        a.ChangePar("registered_damage", atk);
+        bool splitDamage = hits > 1 && atk > 0;
+        if (splitDamage)
+            StartCoroutine(ApplyDamageHits(a, skl.owner, (int)atk, hits, hitInterval, wasCrit, damageDirection));
+        else
+        {
+            if (wasCrit) a.SetPar("was_crit", 1);
+            a.ChangePar("registered_damage", atk);
+        }
         //raid boss ?
         var rb = a.GetPar("raid_boss");
         if (rb > 0 && skl.owner != a)
@@ -3557,14 +3565,7 @@ public class MainStates : MonoBehaviour
             }
         }
         
-        var guts = a.GetPar("guts");
-        var hp = a.GetPar("health");
-        if (hp <= 0 && guts > 0)
-        {
-            var hm = a.GetPar("max_health");
-            a.SetPar("registered_damage", hm-1);
-            a.ChangePar("guts", -1);
-        }
+        if (!splitDamage) ApplyDamageGuts(a);
 
         if (wasCrit)
         {
@@ -3574,6 +3575,39 @@ public class MainStates : MonoBehaviour
                 SkillExecutor.instance.ExecuteSkill(skl.owner, v.dbObj.onCrit, null);
             }
         }
+    }
+
+    private IEnumerator ApplyDamageHits(RObj target, RObj source, int total, int hits, float interval,
+        bool wasCrit, Vector3 direction)
+    {
+        using var action = UnitActionTracker.Begin(source);
+        int perHit = total / hits;
+        int remainder = total % hits;
+        float startedAt = Time.time;
+        for (int i = 0; i < hits; i++)
+        {
+            float due = startedAt + i * interval;
+            while (Time.time < due)
+            {
+                if (target.main == null || !target.main.activeInHierarchy || target.GetPar("health") <= 0) yield break;
+                yield return null;
+            }
+            if (target.main == null || !target.main.activeInHierarchy || target.GetPar("health") <= 0) yield break;
+
+            int amount = perHit + (i < remainder ? 1 : 0);
+            if (amount == 0) continue;
+            using var tracked = target.BeginDmgTrackChange(damageDirection: direction);
+            if (wasCrit) target.SetPar("was_crit", 1);
+            target.ChangePar("registered_damage", amount);
+            ApplyDamageGuts(target);
+        }
+    }
+
+    private static void ApplyDamageGuts(RObj target)
+    {
+        if (target.GetPar("health") > 0 || target.GetPar("guts") <= 0) return;
+        target.SetPar("registered_damage", target.GetPar("max_health") - 1);
+        target.ChangePar("guts", -1);
     }
 
     private void OnDestroy()

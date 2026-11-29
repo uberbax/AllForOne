@@ -909,6 +909,20 @@ public class MainCycleDark : MonoBehaviour
     [SerializeField] private Transform battleEncounterTrigger;
     private readonly List<(float X, int Order, string[] EnemyIds)> battleEncounters = new();
     private int nextBattleEncounter;
+    private int wonBattleEncounters;
+    [SerializeField] private GameObject battleFinaleMarker;
+    [SerializeField] private GameObject battleFinalePopup;
+
+    private bool CanOpenBattleFinale => battleEncounters.Count > 0 &&
+        wonBattleEncounters == battleEncounters.Count && !BattleEncounterInProgress;
+
+    public void ShowBattleFinale()
+    {
+        if (battleFinalePopup == null || battleEntryInProgress || !battleUI.activeInHierarchy || !CanOpenBattleFinale) return;
+        SetBattleWalking(false);
+        battleFinalePopup.transform.SetAsLastSibling();
+        battleFinalePopup.SetActive(true);
+    }
     private float battlePartyStartFrontX;
     private Coroutine battleEnemyEntrance;
 
@@ -957,7 +971,7 @@ public class MainCycleDark : MonoBehaviour
             return;
         }
         if ((ravenDialogue != null && ravenDialogue.gameObject.activeInHierarchy && ravenDialogue.alpha > 0f) ||
-            BattleEncounterInProgress)
+            BattleEncounterInProgress || (battleFinalePopup != null && battleFinalePopup.activeInHierarchy))
         {
             SetBattleWalking(false);
             return;
@@ -1285,6 +1299,17 @@ public class MainCycleDark : MonoBehaviour
         StopStageCombat();
         ModelStatistics.instance.SetStatValueForce("battle", 1);
         if (!alliesAlive || enemiesAlive) return;
+        wonBattleEncounters++;
+        if (battleFinaleMarker != null && CanOpenBattleFinale)
+        {
+            var surface = battleFinaleMarker.GetComponentInParent<SpriteRenderer>();
+            if (surface != null && battleFinaleMarker.TryGetComponent<Canvas>(out var markerCanvas))
+            {
+                markerCanvas.sortingLayerID = surface.sortingLayerID;
+                markerCanvas.sortingOrder = surface.sortingOrder + 1;
+            }
+            battleFinaleMarker.SetActive(true);
+        }
         AwardStageExperience(stageEncounterHasBoss ? 100 : 50);
         ShowBattleAnnouncement(battleVictoryBanner, battleVictoryEchoes, hold: 2.7f);
     }
@@ -1461,6 +1486,9 @@ public class MainCycleDark : MonoBehaviour
 
     private void ClearBattleStage()
     {
+        wonBattleEncounters = 0;
+        if (battleFinaleMarker != null) battleFinaleMarker.SetActive(false);
+        if (battleFinalePopup != null) battleFinalePopup.SetActive(false);
         StopStageCombat();
         HideBattleAnnouncement();
         RestoreBattleCamera();
@@ -2354,6 +2382,9 @@ public class MainCycleDark : MonoBehaviour
 
     private void Start()
     {
+        var monthlyGift = MonthlyGift.instance;
+        if (monthlyGift != null && monthlyGift.gameObject.scene == gameObject.scene)
+            monthlyGift.enabled = false;
     }
 
     private static bool EnsureStarterParty(MainStates state, RObj player, bool loaded)
