@@ -9,6 +9,7 @@ public sealed class ForgeController : MonoBehaviour
     [SerializeField] private GameObject emptyIcon;
     [SerializeField] private GameObject[] itemVisuals;
     [SerializeField] private ForgeUpgradeRow[] upgrades;
+    [SerializeField] private AudioClip upgradeSound;
 
     private RObj selected;
     private bool busy;
@@ -78,6 +79,7 @@ public sealed class ForgeController : MonoBehaviour
             item.owner.RecalcPars();
             EventManager.INV("evt_full_upgrade", new ArgPass { who = item });
             if (state.useSave) state.Save();
+            SoundManager.instance?.PlayEffect(upgradeSound);
             selectedWeapon.OnEnable();
             UIfiller.GlobalRefresh();
         }
