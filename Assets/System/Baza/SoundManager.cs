@@ -10,6 +10,7 @@ public class SoundManager : MonoBehaviour
     public static SoundManager instance;
     public AudioClip click;
     [SerializeField] private bool playButtonClicks;
+    [SerializeField, Range(0f, 1f)] private float buttonClickVolumeScale = 1f;
     private readonly List<Button> pendingClickButtons = new List<Button>();
     private readonly List<RaycastResult> buttonHits = new List<RaycastResult>();
     private PointerEventData buttonPointer;
@@ -88,26 +89,30 @@ public class SoundManager : MonoBehaviour
         pendingClickButtons.Clear();
     }
 
-    public void PlayClick() => PlayEffect(click);
+    public void PlayClick() => PlayEffect(click, buttonClickVolumeScale);
 
-    public void PlayEffect(AudioClip clip)
+    public void PlayEffect(AudioClip clip) => PlayEffect(clip, 1f);
+
+    internal void PlayEffect(AudioClip clip, float volumeScale)
     {
         if (clip == null || mon == null) return;
 
-        float volume = Mathf.Clamp01(mon.GetPar("volume_sound"));
+        float volume = Mathf.Clamp01(mon.GetPar("volume_sound")) * Mathf.Clamp01(volumeScale);
         if (volume <= 0f) return;
 
         var listenerCamera = Camera.main;
         AudioSource.PlayClipAtPoint(clip, listenerCamera != null ? listenerCamera.transform.position : transform.position, volume);
     }
 
-    public void PlayAny(string sound, int spellType = 0)
+    public void PlayAny(string sound, int spellType = 0) => PlayAny(sound, spellType, 1f);
+
+    internal void PlayAny(string sound, int spellType, float volumeScale)
     {
         if (mon == null) return;
         
-        if (ResourceHolder.instance.sounds.ContainsKey(sound))
+        if (ResourceHolder.instance.sounds.TryGetValue(sound, out var clip))
         {
-            AudioSource.PlayClipAtPoint(ResourceHolder.instance.sounds[sound], Camera.main.transform.position, mon.GetPar("volume_sound"));
+            PlayEffect(clip, volumeScale);
         }
         else if (spellType == 1)
         {

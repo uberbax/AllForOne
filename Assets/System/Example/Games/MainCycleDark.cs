@@ -1057,7 +1057,7 @@ public class MainCycleDark : MonoBehaviour
             SpawnBattleEnemies(encounter, partyFront + delta - battlePartyStartFrontX);
             if (battleSpawnedEnemies.Count > 0)
             {
-                SoundManager.instance?.PlayEffect(battleAmbushSound);
+                SoundManager.instance?.PlayEffect(battleAmbushSound, battleAmbushVolumeScale);
                 ShowBattleAnnouncement(battleAmbushBanner, battleAmbushEchoes, hold: 1.25f,
                     onFinished: encounter == 0 ? ShowBattleTutorial : null);
                 battleEnemyEntrance = StartCoroutine(PlayBattleEnemyEntrance());
@@ -1284,6 +1284,7 @@ public class MainCycleDark : MonoBehaviour
     [SerializeField] private CanvasGroup battleAmbushBanner;
     [SerializeField] private Graphic[] battleAmbushEchoes;
     [SerializeField] private AudioClip battleAmbushSound;
+    [SerializeField, Range(0f, 1f)] private float battleAmbushVolumeScale = 1f;
     [SerializeField] private GameObject battleTutorial;
     private Coroutine battleAnnouncementRoutine;
 
