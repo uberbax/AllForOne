@@ -11,6 +11,7 @@ public sealed class ForgeController : MonoBehaviour
     [SerializeField] private ForgeUpgradeRow[] upgrades;
     [SerializeField] private AudioClip upgradeSound;
 
+    private GameObject upgradeEffectPrefab;
     private RObj selected;
     private bool busy;
     private float nextRefresh;
@@ -82,6 +83,9 @@ public sealed class ForgeController : MonoBehaviour
             SoundManager.instance?.PlayEffect(upgradeSound);
             selectedWeapon.OnEnable();
             UIfiller.GlobalRefresh();
+            if (upgradeEffectPrefab == null)
+                upgradeEffectPrefab = Resources.Load<GameObject>("ForgeTextEffect26");
+            row.PlayUpgradeEffect(upgradeEffectPrefab);
         }
         finally
         {

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Globalization;
 using TMPro;
 using UnityEngine;
@@ -17,6 +18,12 @@ public sealed class ForgeUpgradeRow : MonoBehaviour
     [SerializeField] private TMP_Text valuePreview;
     [SerializeField] private TMP_Text costAmount;
     [SerializeField] private Image currencyIcon;
+
+    private const float UpgradeEffectLifetime = 2.6f;
+    private const float FlareWidth = 20f;
+    private const float FlareHeight = 10f;
+    private GameObject upgradeEffect;
+    private Coroutine effectExpiry;
 
     public string Parameter => parameter;
     public float Increment => increment;
@@ -40,6 +47,45 @@ public sealed class ForgeUpgradeRow : MonoBehaviour
                 Format(controller.Selected.GetPar(parameter) + increment) + "</color>"
             : "—";
         upgradeButton.interactable = CanUpgrade;
+    }
+
+    internal void PlayUpgradeEffect(GameObject prefab)
+    {
+        if (prefab == null || !isActiveAndEnabled || !(transform is RectTransform slot)) return;
+        ClearUpgradeEffect();
+        upgradeEffect = new GameObject("Upgrade Effect", typeof(RectTransform), typeof(RectMask2D));
+        var clip = (RectTransform)upgradeEffect.transform;
+        clip.SetParent(slot, false);
+        clip.anchorMin = Vector2.zero;
+        clip.anchorMax = Vector2.one;
+        clip.offsetMin = clip.offsetMax = Vector2.zero;
+
+        var effectTransform = Instantiate(prefab, clip, false).transform;
+        effectTransform.localPosition = Vector3.zero;
+        // The horizontal flare uses only the middle of its particle texture.
+        effectTransform.localScale = new Vector3(slot.rect.width / FlareWidth, slot.rect.height / FlareHeight, 1f) * 2;
+        effectExpiry = StartCoroutine(ExpireUpgradeEffect());
+    }
+
+    private IEnumerator ExpireUpgradeEffect()
+    {
+        yield return new WaitForSecondsRealtime(UpgradeEffectLifetime);
+        effectExpiry = null;
+        ClearUpgradeEffect();
+    }
+
+    private void OnDisable() => ClearUpgradeEffect();
+
+    private void ClearUpgradeEffect()
+    {
+        if (effectExpiry != null) StopCoroutine(effectExpiry);
+        effectExpiry = null;
+        if (upgradeEffect != null)
+        {
+            upgradeEffect.SetActive(false);
+            Destroy(upgradeEffect);
+        }
+        upgradeEffect = null;
     }
 
     private string Format(float value) =>
