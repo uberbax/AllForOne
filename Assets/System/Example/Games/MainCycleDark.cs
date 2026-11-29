@@ -544,6 +544,7 @@ public class MainCycleDark : MonoBehaviour
         if (MainStates.instance != null) MainStates.instance.NaprigApproachMoved -= TrackNaprigFootsteps;
         StopStageCombat();
         HideBattleAnnouncement();
+        ResetBattleDefeat();
         ResetRavenDialogue();
         ClearStagedCoffins();
         ClearBattleLootPouches();
@@ -721,12 +722,21 @@ public class MainCycleDark : MonoBehaviour
 
     public void HandleMarkers()
     {
-        foreach (var v in missions)
+        foreach (var marker in missions)
         {
-            v.onClick.AddListener(() =>
+            if (marker == null) continue;
+            var markerName = marker.transform.parent.name;
+            // Keep the original prefab instance names working in saved versions of Game_Dark1.
+            bool returnsToTown = markerName == "mark_town" || markerName == "markitem (3)";
+            if (returnsToTown || markerName == "mark_quest1" || markerName == "mark_quest2" ||
+                markerName == "mark_quest3" || markerName == "markitem (2)" ||
+                markerName == "markitem (6)" || markerName == "markitem (7)")
             {
-                infoBattle.gameObject.SetActive(true);
-            });
+                if (marker.targetGraphic != null) marker.targetGraphic.raycastTarget = true;
+            }
+
+            if (returnsToTown) marker.onClick.AddListener(HandleBack);
+            else marker.onClick.AddListener(() => infoBattle.SetActive(true));
         }
         
         List<GameObject> toDeactiv = new List<GameObject>();
@@ -971,7 +981,8 @@ public class MainCycleDark : MonoBehaviour
             return;
         }
         if ((ravenDialogue != null && ravenDialogue.gameObject.activeInHierarchy && ravenDialogue.alpha > 0f) ||
-            BattleEncounterInProgress || (battleFinalePopup != null && battleFinalePopup.activeInHierarchy))
+            BattleEncounterInProgress || battleDefeatPending ||
+            (battleFinalePopup != null && battleFinalePopup.activeInHierarchy))
         {
             SetBattleWalking(false);
             return;
@@ -1229,7 +1240,8 @@ public class MainCycleDark : MonoBehaviour
 
     private void UpdateBattleWorldInteractions()
     {
-        bool locked = battleUI != null && battleUI.activeInHierarchy && BattleEncounterInProgress;
+        bool locked = battleUI != null && battleUI.activeInHierarchy &&
+            (BattleEncounterInProgress || battleDefeatPending);
         if (locked && !battleWorldInteractionsLocked)
         {
             battleUI.transform.Find("UI Crypt Inspection")?.gameObject.SetActive(false);
@@ -1265,6 +1277,10 @@ public class MainCycleDark : MonoBehaviour
     private bool stageEncounterHasBoss;
     [SerializeField] private CanvasGroup battleVictoryBanner;
     [SerializeField] private Graphic[] battleVictoryEchoes;
+    [SerializeField] private CanvasGroup battleDefeatBanner;
+    [SerializeField] private Graphic[] battleDefeatEchoes;
+    [SerializeField] private GameObject battleDefeatPopup;
+    private bool battleDefeatPending;
     [SerializeField] private CanvasGroup battleAmbushBanner;
     [SerializeField] private Graphic[] battleAmbushEchoes;
     [SerializeField] private AudioClip battleAmbushSound;
@@ -1298,7 +1314,11 @@ public class MainCycleDark : MonoBehaviour
 
         StopStageCombat();
         ModelStatistics.instance.SetStatValueForce("battle", 1);
-        if (!alliesAlive || enemiesAlive) return;
+        if (!alliesAlive)
+        {
+            ShowBattleDefeat();
+            return;
+        }
         wonBattleEncounters++;
         if (battleFinaleMarker != null && CanOpenBattleFinale)
         {
@@ -1312,6 +1332,24 @@ public class MainCycleDark : MonoBehaviour
         }
         AwardStageExperience(stageEncounterHasBoss ? 100 : 50);
         ShowBattleAnnouncement(battleVictoryBanner, battleVictoryEchoes, hold: 2.7f);
+    }
+
+    private void ShowBattleDefeat()
+    {
+        if (battleDefeatPopup == null) return;
+        battleDefeatPending = true;
+        SetBattleWalking(false);
+        ShowBattleAnnouncement(battleDefeatBanner, battleDefeatEchoes, hold: 2.7f, onFinished: () =>
+        {
+            battleDefeatPopup.transform.SetAsLastSibling();
+            battleDefeatPopup.SetActive(true);
+        });
+    }
+
+    private void ResetBattleDefeat()
+    {
+        battleDefeatPending = false;
+        if (battleDefeatPopup != null) battleDefeatPopup.SetActive(false);
     }
 
     private void AwardStageExperience(int amount)
@@ -1359,6 +1397,7 @@ public class MainCycleDark : MonoBehaviour
         if (battleAnnouncementRoutine != null) StopCoroutine(battleAnnouncementRoutine);
         battleAnnouncementRoutine = null;
         if (battleVictoryBanner != null) battleVictoryBanner.gameObject.SetActive(false);
+        if (battleDefeatBanner != null) battleDefeatBanner.gameObject.SetActive(false);
         if (battleAmbushBanner != null) battleAmbushBanner.gameObject.SetActive(false);
     }
 
@@ -1468,17 +1507,31 @@ public class MainCycleDark : MonoBehaviour
 
     public void ReturnFromBattleToMap()
     {
+        if (!battleDefeatPending) LeaveBattle(showMissionMap: true);
+    }
+
+    public void ReturnFromDefeatToTown()
+    {
+        if (battleDefeatPending && battleDefeatPopup != null && battleDefeatPopup.activeInHierarchy)
+            LeaveBattle(showMissionMap: false);
+    }
+
+    private void LeaveBattle(bool showMissionMap)
+    {
         if (battleEntryInProgress || !battleUI.activeInHierarchy || BattleEncounterInProgress) return;
 
         battleEntryInProgress = true;
         SetBattleWalking(false);
         infoBattle.SetActive(false);
-        var mapObjects = new List<GameObject> { map, managment };
-        mapObjects.AddRange(deactivateBattle);
+        var townObjects = new List<GameObject> { managment };
+        townObjects.AddRange(deactivateBattle);
+        if (showMissionMap) townObjects.Add(map);
+
         var battleObjects = new List<GameObject> { heroes };
         battleObjects.AddRange(battleBgs);
+        if (!showMissionMap) battleObjects.Add(map);
 
-        Transitioner.instance.Simple(battleUI, mapObjects,
+        Transitioner.instance.Simple(battleUI, townObjects,
             end: () => battleEntryInProgress = false,
             toDeactivate: battleObjects,
             prepare: ClearBattleStage);
@@ -1486,6 +1539,7 @@ public class MainCycleDark : MonoBehaviour
 
     private void ClearBattleStage()
     {
+        ResetBattleDefeat();
         wonBattleEncounters = 0;
         if (battleFinaleMarker != null) battleFinaleMarker.SetActive(false);
         if (battleFinalePopup != null) battleFinalePopup.SetActive(false);
@@ -2589,7 +2643,7 @@ public class MainCycleDark : MonoBehaviour
 
     public void HandleAutomove()
     {
-        if (AlwaysMove && battleEnemyEntrance == null && !stageCombatActive && !stageCombatPending && MainStates.instance?.inBattle != true)
+        if (AlwaysMove && !battleDefeatPending && battleEnemyEntrance == null && !stageCombatActive && !stageCombatPending && MainStates.instance?.inBattle != true)
         {
             if (main.main.name.IndexOf("_move") < 0)
             {

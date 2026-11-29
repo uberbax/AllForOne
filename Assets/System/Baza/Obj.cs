@@ -289,7 +289,7 @@ public class RObj
         foreach (var v in actSkills)
         {
             if (v.dbObj.ID == "basic_melee" || v.dbObj.ID == "basic_melee_double" ||
-                v.dbObj.ID == "basic_range" || v.dbObj.ID == "basic_magic")
+                v.dbObj.ID == "basic_range" || v.dbObj.ID == "basic_magic" || v.dbObj.ID == SkillExecutor.CultistChainWheelSkill)
                 return v;
         }
 

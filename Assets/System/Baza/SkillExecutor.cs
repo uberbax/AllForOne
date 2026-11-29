@@ -13,6 +13,9 @@ public class SkillExecutor : MonoBehaviour
     public static SkillExecutor instance;
     [SerializeField] private GameObject mageUltimateLaser;
     private const string StageSummonSkill = "summon_zombie1";
+    // charVideo_cult_boss's attack forms the chain wheel around frame 24 at 24 fps.
+    private const float CultistChainImpactTime = 1f;
+    internal const string CultistChainWheelSkill = "cultist_chain_wheel";
     private const string WarriorUltimate = "ult_warrior";
     // Laser attack starts emitting at .3s, with two .1s particle bursts per damage hit.
     private const int MageLaserHits = 5;
@@ -302,8 +305,11 @@ public class SkillExecutor : MonoBehaviour
         
         bool isVideoCharacter = who.visMain.GetComponent<UiLoopVideo>() != null;
         bool useNaprig = overPos == default && UsesNaprig(skl);
-        var attackVideo = overPos == default ? GetProjectileAttackVideo(who, ll) : null;
-        float projectileDelay = ll != null ? Mathf.Max(0, ll.projDelay) : 0;
+        bool cultistChain = overPos == default && MainStates.instance.inBattle && who.dbID == "cultist_boss" &&
+            (skl.dbObj.ID == CultistChainWheelSkill || skl.dbObj.ID == "basic_aoe");
+        var attackVideo = overPos == default ? GetProjectileAttackVideo(who, ll, cultistChain) : null;
+        cultistChain &= attackVideo != null;
+        float projectileDelay = cultistChain ? CultistChainImpactTime : ll != null ? Mathf.Max(0, ll.projDelay) : 0;
         if (!isVideoCharacter && target != who && overPos == default)
             who.SetScale(target.Position.x > who.Position.x);
         
@@ -357,8 +363,16 @@ public class SkillExecutor : MonoBehaviour
         void LaunchProjectiles()
         {
             if (who.main == null || !who.main.activeInHierarchy || (useNaprig && who.GetPar("health") <= 0)) return;
-            var videoOrigin = GetProjectileVideoOrigin(attackVideo, ll);
+            if (cultistChain)
+            {
+                if (!IsUltimateParticipantActive(who) || !MainStates.instance.inBattle) return;
+                SoundManager.instance.PlayAny(skl.dbObj.ID);
+                foreach (var hero in GetCultistChainTargets(skl, who.main.transform.position, reqTag, except))
+                    if (IsUltimateParticipantActive(hero)) MainStates.instance.DealDamage(hero, skl);
+                return;
+            }
             if (overPos == default) SoundManager.instance.PlayAny(skl.dbObj.ID, spellType);
+            var videoOrigin = GetProjectileVideoOrigin(attackVideo, ll);
             if (skl.dbObj.spawn != "")
             {
                 var gg = Instantiate(ResourceHolder.instance.skillsWorld[skl.dbObj.spawn], who.main.transform);
@@ -518,16 +532,35 @@ public class SkillExecutor : MonoBehaviour
         if (overPos == default)
             skl.SetPar("cd", skl.GetPar("cooldown"));
         
-        //ok for logging
+        var affected = targ.GetRange(0, Mathf.Min(targ.Count, Mathf.Max(1, (int)skl.GetPar("targets"))));
+        if (cultistChain)
+        {
+            var center = who.main.transform.position;
+            if (useNaprig)
+                center = Vector3.LerpUnclamped(center, target.Position,
+                    ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.naprig_prc));
+            affected = GetCultistChainTargets(skl, center, reqTag, except);
+        }
         EventManager.INV("skill_casted", new ArgPass
         {
             who = who,
             who2 = skl,
             what1 = overPos == default ? "primary" : "secondary",
-            whats = targ.GetRange(0, Mathf.Min(targ.Count, Mathf.Max(1, (int)skl.GetPar("targets"))))
+            whats = affected
         });
         
         return ExecReso.OK;
+    }
+
+    private static List<RObj> GetCultistChainTargets(RObj skill, Vector3 center, string reqTag, List<RObj> except)
+    {
+        var state = MainStates.instance;
+        float radius = skill.GetPar("aoe");
+        var targets = state.GetMines(string.IsNullOrEmpty(reqTag) ? "sword" : reqTag);
+        targets.RemoveAll(hero => !IsUltimateParticipantActive(hero) || !state.awaitUnits.ContainsKey(hero.RID) ||
+            (except != null && except.Contains(hero)) || hero.GetPar("immortal") > 0 ||
+            state.GetDistance(center, hero, out _) > radius);
+        return targets;
     }
 
     internal static bool IsDarkHeroUltimate(string id) =>
@@ -1205,9 +1238,9 @@ public class SkillExecutor : MonoBehaviour
         }
     }
 
-    private static UiLoopVideo GetProjectileAttackVideo(RObj who, SkillEtc effect)
+    private static UiLoopVideo GetProjectileAttackVideo(RObj who, SkillEtc effect, bool forceSync = false)
     {
-        var video = effect != null && effect.syncProjectileToAttackVideo && who.visMain != null
+        var video = (forceSync || (effect != null && effect.syncProjectileToAttackVideo)) && who.visMain != null
             ? who.visMain.GetComponent<UiLoopVideo>() : null;
         return video != null && video.isActiveAndEnabled && video.HasAnimation("attack") ? video : null;
     }
@@ -1262,7 +1295,7 @@ public class SkillExecutor : MonoBehaviour
     public static bool UsesNaprig(RObj skill) =>
         skill.dbObj.ID == "ult_warrior" || skill.dbObj.ID == "ult_thief" ||
         (ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.use_naprig) == 1 &&
-         (skill.dbObj.ID == "basic_melee" || skill.GetPar("use_naprig") > 0));
+         (skill.dbObj.ID == "basic_melee" || skill.dbObj.ID == CultistChainWheelSkill || skill.GetPar("use_naprig") > 0));
 
     private void PlayNaprigAttack(RObj who, RObj skill, RObj target)
     {
