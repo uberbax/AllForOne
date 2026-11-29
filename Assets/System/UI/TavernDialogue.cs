@@ -15,6 +15,7 @@ public sealed class TavernDialogue : MonoBehaviour
     [SerializeField] private PrisonDialogue view;
     [SerializeField] private TMP_Text speakerLabel;
     [SerializeField, Min(0)] private int roomPrice = 25;
+    [SerializeField] private Font restMessageFont;
     [SerializeField, Min(0)] private int wilmerPrice = 150;
 
     [SerializeField] private AudioClip openingVoice;
@@ -22,6 +23,7 @@ public sealed class TavernDialogue : MonoBehaviour
     [SerializeField] private AudioClip rolandVoice;
     [SerializeField] private AudioClip wilmerVoice;
     private AudioSource voiceSource;
+    private GameObject restOverlay;
 
     private string currentLine;
     private string previousLine;
@@ -32,6 +34,7 @@ public sealed class TavernDialogue : MonoBehaviour
     private void OnDisable()
     {
         if (voiceSource != null) voiceSource.Stop();
+        if (restOverlay != null) Destroy(restOverlay);
         Close();
     }
 
@@ -136,6 +139,7 @@ public sealed class TavernDialogue : MonoBehaviour
 
         state.Save();
         End("Upstairs, second door on the left. Take your time. The rain can wait.");
+        restOverlay = TavernRestOverlay.Play(restMessageFont, Close);
     }
 
     private void RecruitRoland() => Recruit(RolandId, 0, RolandQuestStat, 1,
