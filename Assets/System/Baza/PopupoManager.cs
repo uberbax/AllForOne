@@ -130,6 +130,7 @@ public class PopupoManager : MonoBehaviour
         }
 
         tooltip.SetActive(true);
+        tooltip.GetComponent<ItemTooltipPrice>()?.Bind(MainStates.instance.lastTooltip);
         PlaceBottomLeftToSourceTopRight(b, tooltip.GetComponent<RectTransform>());
     }
 

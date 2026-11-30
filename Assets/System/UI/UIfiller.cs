@@ -13,6 +13,7 @@ public class UIfiller : MonoBehaviour
     [Header("Count")] 
     public TextMeshProUGUI dopText;
     public string dopAdd = "";
+    [SerializeField] private TextMeshProUGUI potionAmountTemplate;
     [SerializeField, Min(-1), Tooltip("Use -1 for the original count, 0 to count occupied fixed slots, or a positive number for a capacity label.")]
     private int countDisplayCapacity = -1;
     
@@ -395,10 +396,35 @@ public class UIfiller : MonoBehaviour
         }
         ActivateContext();
         UISystem.instance.Fill(this);
+        if (potionAmountTemplate != null) RefreshPotionAmounts();
 
         for (int i = 0; i < layouts.Count; i++)
         {
             if (layouts[i]) layouts[i].ForceUpdate();
+        }
+    }
+
+    private void RefreshPotionAmounts()
+    {
+        foreach (var holder in root.GetComponentsInChildren<ObjHolder>(true))
+        {
+            if (holder.filler != this) continue;
+            var item = holder.obj;
+            int amount = item?.dbID is "heal_potion" or "mana_potion" ? (int)item.GetPar("amount") : 0;
+            var label = holder.transform.Find(potionAmountTemplate.name)?.GetComponent<TextMeshProUGUI>();
+            if (amount <= 0)
+            {
+                if (label != null) label.gameObject.SetActive(false);
+                continue;
+            }
+
+            if (label == null)
+            {
+                label = Instantiate(potionAmountTemplate, holder.transform, false);
+                label.name = potionAmountTemplate.name;
+            }
+            label.text = $"x{amount}";
+            label.gameObject.SetActive(true);
         }
     }
 

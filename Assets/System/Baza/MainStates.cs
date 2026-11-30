@@ -847,6 +847,8 @@ public class MainStates : MonoBehaviour
 
     private bool TradeMarketItem(RObj item, RObj seller, RObj buyer, bool buying)
     {
+        if (!buying && item.dbObj?.ID == "gold") return false;
+
         int amount = (int)item.GetPar("amount");
         int count = Mathf.Max(1, (int)item.GetPar("count_sell"));
         if (!seller.inventory.Contains(item) || amount < count) return false;
@@ -1863,6 +1865,11 @@ public class MainStates : MonoBehaviour
                     res.RemoveAll(x => x.it == ItemType.projectile);
                 }
                 
+                if (gk[l] == "not_gold")
+                {
+                    res.RemoveAll(x => x.dbID == "gold");
+                }
+
                 if (gk[l] == "not_shard")
                 {
                     res.RemoveAll(x => x.dbObj.ID == "shard");
@@ -2351,6 +2358,8 @@ public class MainStates : MonoBehaviour
             }
             else if (SV == "sell")
             {
+                if (o.dbObj?.ID == "gold") return;
+
                 var gg = UpgradeSystem.instance.GetPrice(o, u.param);
                 AddItems(gg);
                 //?

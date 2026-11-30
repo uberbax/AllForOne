@@ -9,6 +9,9 @@ Shader "UI/ChromaKey"
         _KeyColor ("Key Color", Color) = (0,1,0,1) // Default Green
         _Cutoff ("Cutoff Tolerance", Range(0, 1)) = 0.3
         _Feather ("Feather Smoothing", Range(0, 1)) = 0.1
+        _OutlineColor ("Outline Color", Color) = (0,0,0,1)
+        _OutlineWidth ("Outline Width (video pixels)", Range(0, 8)) = 0
+        _Despill ("Green Edge Suppression", Range(0, 1)) = 0
 
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
@@ -52,7 +55,7 @@ Shader "UI/ChromaKey"
         CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 2.0
+            #pragma target 3.0
 
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
@@ -77,6 +80,7 @@ Shader "UI/ChromaKey"
             };
 
             sampler2D _MainTex;
+            float4 _MainTex_TexelSize;
             fixed4 _Color;
             fixed4 _TextureSampleAdd;
             float4 _ClipRect;
@@ -85,6 +89,9 @@ Shader "UI/ChromaKey"
             fixed4 _KeyColor;
             float _Cutoff;
             float _Feather;
+            fixed4 _OutlineColor;
+            float _OutlineWidth;
+            float _Despill;
 
             v2f vert(appdata_t v)
             {
@@ -98,16 +105,49 @@ Shader "UI/ChromaKey"
                 return OUT;
             }
 
+            float KeyAlpha(half4 pixel)
+            {
+                float distanceToKey = distance(pixel.rgb, _KeyColor.rgb);
+                return pixel.a * smoothstep(_Cutoff, _Cutoff + _Feather, distanceToKey);
+            }
+
+            float NeighborAlpha(float2 uv, fixed3 tint)
+            {
+                half4 pixel = tex2D(_MainTex, saturate(uv)) + _TextureSampleAdd;
+                pixel.rgb *= tint;
+                return KeyAlpha(pixel);
+            }
+
             fixed4 frag(v2f IN) : SV_Target
             {
-                half4 color = (tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd) * IN.color;
+                half4 color = tex2D(_MainTex, IN.texcoord) + _TextureSampleAdd;
+                color.rgb *= IN.color.rgb;
+                float foreground = KeyAlpha(color);
+                color.a = foreground;
 
-                // Calculate distance between pixel color and target green color
-                float d = distance(color.rgb, _KeyColor.rgb);
-
-                // Smoothly fade out alpha based on tolerance
-                float alpha = smoothstep(_Cutoff, _Cutoff + _Feather, d);
-                color.a *= alpha;
+                UNITY_BRANCH
+                if (_OutlineWidth > 0 && _OutlineColor.a > 0)
+                {
+                    float2 uv = IN.texcoord;
+                    float2 radius = abs(_MainTex_TexelSize.xy) * _OutlineWidth;
+                    float2 diagonal = radius * 0.70710678;
+                    fixed3 tint = IN.color.rgb;
+                    float expanded = foreground;
+                    expanded = max(expanded, NeighborAlpha(uv + float2(radius.x, 0), tint));
+                    expanded = max(expanded, NeighborAlpha(uv - float2(radius.x, 0), tint));
+                    expanded = max(expanded, NeighborAlpha(uv + float2(0, radius.y), tint));
+                    expanded = max(expanded, NeighborAlpha(uv - float2(0, radius.y), tint));
+                    expanded = max(expanded, NeighborAlpha(uv + diagonal, tint));
+                    expanded = max(expanded, NeighborAlpha(uv - diagonal, tint));
+                    expanded = max(expanded, NeighborAlpha(uv + float2(diagonal.x, -diagonal.y), tint));
+                    expanded = max(expanded, NeighborAlpha(uv + float2(-diagonal.x, diagonal.y), tint));
+                    float outline = expanded * _OutlineColor.a * (1 - foreground);
+                    color.a += outline;
+                    float greenSpill = (color.g - max(color.r, color.b)) / max(color.g, 0.0001);
+                    color.rgb *= 1 - _Despill * smoothstep(0.12, 0.5, greenSpill);
+                    color.rgb = (color.rgb * foreground + _OutlineColor.rgb * outline) / max(color.a, 0.0001);
+                }
+                color.a *= IN.color.a;
 
                 #ifdef UNITY_UI_ALPHACLIP
                 clip (color.a - 0.001);
