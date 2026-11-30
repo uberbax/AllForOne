@@ -15,6 +15,7 @@ public class UnoAll : MonoBehaviour
     public bool isMainPar = false;
     public bool hideEmpty;
     public bool hideEmptyAndBelow;
+    public CanvasGroup slotBadge;
     
     
     public bool ignoreOnce = false;
@@ -58,6 +59,31 @@ public class UnoAll : MonoBehaviour
         if (done) return;
             
         ResourceHolder.instance.GetResult(this, mon);
+    }
+
+    private bool slotBadgeResolved;
+    private CanvasGroup slotBadgeRoot;
+
+    internal void SetSlotBadgeVisible(bool visible)
+    {
+        if (!slotBadgeResolved)
+        {
+            slotBadgeResolved = true;
+            slotBadgeRoot = slotBadge;
+            var type = transform.parent;
+            var top = type != null ? type.parent : null;
+            // Older unpacked slots have the same badge hierarchy without a binding.
+            if (type != null && type.name == "type" && top != null &&
+                (top.name == "top" || top.name == "top (1)") && top.TryGetComponent<Image>(out _))
+            {
+                if (!top.TryGetComponent(out slotBadgeRoot))
+                    slotBadgeRoot = top.gameObject.AddComponent<CanvasGroup>();
+            }
+        }
+
+        if (slotBadgeRoot == null) return;
+        float alpha = visible ? 1f : 0f;
+        if (slotBadgeRoot.alpha != alpha) slotBadgeRoot.alpha = alpha;
     }
 
     private void OnEnable()

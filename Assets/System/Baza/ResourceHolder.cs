@@ -433,15 +433,13 @@ public class ResourceHolder : MonoBehaviour
             }
             else if (a.param == "slot")
             {
-                if (!r.dbObj.pars.ContainsKey("slot") || r.dbObj.pars["slot"] < 0)
-                {
-                    img.color = Color.clear;
-                }
-                else
-                {
-                    img.color = Color.white;
-                    img.sprite = slotFrame[(int)r.dbObj.pars["slot"]];
-                }
+                Sprite icon = null;
+                if (r.dbObj.pars.TryGetValue("slot", out var slot) && slot >= 0)
+                    slotFrame.TryGetValue((int)slot, out icon);
+
+                img.sprite = icon;
+                img.color = icon != null ? Color.white : Color.clear;
+                a.SetSlotBadgeVisible(icon != null);
             }
             else if (a.param == "exp")
             {

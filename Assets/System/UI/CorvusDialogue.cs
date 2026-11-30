@@ -19,6 +19,9 @@ public sealed class CorvusDialogue : MonoBehaviour
 
     private RectTransform leaveButton;
     private Vector2 leavePosition;
+    private Vector2 topicLeavePosition;
+    private float leaveWidth;
+    private float topicButtonWidth;
 
     private void Awake()
     {
@@ -37,21 +40,27 @@ public sealed class CorvusDialogue : MonoBehaviour
             targetScale.y / parentScale.y, targetScale.z / parentScale.z);
 
         var rightButton = (RectTransform)advanceButton.transform;
-        var options = rightButton.parent;
+        var options = (RectTransform)rightButton.parent;
         leaveButton = (RectTransform)options.Find("but (1)");
         leavePosition = leaveButton.anchoredPosition;
+        leaveWidth = leaveButton.rect.width;
+
+        const float columnGap = 8f;
         var rowHeight = Mathf.Max(rightButton.rect.height, leaveButton.rect.height) + 4f;
+        topicButtonWidth = (options.rect.width - 2f * columnGap) / 3f;
+        var columnStep = topicButtonWidth + columnGap;
         for (int i = 0; i < topicOptions.transform.childCount; i++)
         {
             var button = (RectTransform)topicOptions.transform.GetChild(i);
             var template = i % 2 == 0 ? leaveButton : rightButton;
             MatchLayout(template, button);
-            button.anchoredPosition += Vector2.down * (i / 2 * rowHeight);
-        }
-        topicLeavePosition = leavePosition + Vector2.down * (2f * rowHeight);
-    }
+            if (i < 2) continue;
 
-    private Vector2 topicLeavePosition;
+            button.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, topicButtonWidth);
+            button.anchoredPosition = new Vector2((i - 3) * columnStep, -rowHeight);
+        }
+        topicLeavePosition = new Vector2(columnStep, -rowHeight);
+    }
 
     private static void MatchLayout(RectTransform source, RectTransform target, bool preservePlacement = false)
     {
@@ -128,9 +137,14 @@ public sealed class CorvusDialogue : MonoBehaviour
     private void Show(string line, string choice, Action next)
     {
         currentLine = line;
-        topicOptions.SetActive(next == null);
-        advanceButton.SetActive(next != null);
-        if (leaveButton != null) leaveButton.anchoredPosition = next == null ? topicLeavePosition : leavePosition;
+        bool showingTopics = next == null;
+        topicOptions.SetActive(showingTopics);
+        advanceButton.SetActive(!showingTopics);
+        if (leaveButton != null)
+        {
+            leaveButton.anchoredPosition = showingTopics ? topicLeavePosition : leavePosition;
+            leaveButton.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, showingTopics ? topicButtonWidth : leaveWidth);
+        }
         view.ShowExternalPage(line, choice, "Leave", previousLine, playerReply, () =>
         {
             if (next == null) return;
