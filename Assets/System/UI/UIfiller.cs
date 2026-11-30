@@ -39,6 +39,7 @@ public class UIfiller : MonoBehaviour
     public string clickFunc = "";
     public string fillFunc = "";
     public string replaceClick = "";
+    internal bool ItemClicksDisabled => replaceClick == "none";
     
 
     public List<Transform> slots = new List<Transform>();

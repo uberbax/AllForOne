@@ -2177,6 +2177,7 @@ public class MainStates : MonoBehaviour
 
     public void ClickedSome(RObj o, UnoAll u, ObjHolder h, bool parsed = false)
     {
+        if (h.filler?.ItemClicksDisabled == true) return;
         
 
         if (h.filler != null && h.filler.replaceClick.Length > 1)

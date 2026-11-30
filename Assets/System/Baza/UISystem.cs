@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class UISystem : MonoBehaviour
 {
@@ -20,6 +21,12 @@ public class UISystem : MonoBehaviour
     public void FillItem(ObjHolder o)
     {
         if (o.filler == null) return;
+        if (o.filler.ItemClicksDisabled)
+        {
+            foreach (var button in o.GetComponentsInChildren<Button>(true))
+                button.enabled = false;
+        }
+
         var ss = o.filler.fillFunc;
         if (ss.Length > 1)
         {
