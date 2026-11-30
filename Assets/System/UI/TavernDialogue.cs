@@ -174,9 +174,17 @@ public sealed class TavernDialogue : MonoBehaviour
         if (!Pay(state, price)) return;
         state.AddItems(new List<RObj> { hero });
         ModelStatistics.instance.SetStatValue(stat, statValue);
+        DarkQuestList.Complete(DarkQuestList.Recruit);
         state.Save();
         End(joinedLine);
         UIfiller.GlobalRefresh();
+    }
+
+    public static bool HasRecruitedCompanion()
+    {
+        var statistics = ModelStatistics.instance;
+        return statistics != null && (statistics.GetStatValue(RolandQuestStat, false) > 0 ||
+                                      statistics.GetStatValue(WilmerContractStat, false) > 0);
     }
 
     private static bool HasJoined(string id)

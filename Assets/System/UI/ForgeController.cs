@@ -78,6 +78,7 @@ public sealed class ForgeController : MonoBehaviour
             state.DelItems(price);
             item.ChangePar(row.Parameter, row.Increment);
             item.owner.RecalcPars();
+            DarkQuestList.Complete(DarkQuestList.Upgrade);
             EventManager.INV("evt_full_upgrade", new ArgPass { who = item });
             if (state.useSave) state.Save();
             SoundManager.instance?.PlayEffect(upgradeSound);

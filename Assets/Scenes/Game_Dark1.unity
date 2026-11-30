@@ -42499,11 +42499,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   radius: 0.5
-  color:
-    r: 0.2
-    g: 0.8
-    b: 1
-    a: 0.3
+  color: {r: 0.2, g: 0.8, b: 1, a: 0.3}
   text: Tier1
 --- !u!114 &105729323
 MonoBehaviour:
@@ -59008,6 +59004,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 147159900}
+  - component: {fileID: 147159901}
   m_Layer: 5
   m_Name: QuestList
   m_TagString: Untagged
@@ -59040,6 +59037,33 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &147159901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 147159899}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fdb5eeb1196017049ba47e7b0a512785, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Minimus::DarkQuestList
+  labels:
+  - {fileID: 1483336869}
+  - {fileID: 307597674}
+  - {fileID: 393506102}
+  - {fileID: 574908787}
+  - {fileID: 1677797016}
+  - {fileID: 1239150143}
+  checkmarks:
+  - {fileID: 865166698}
+  - {fileID: 1053124191}
+  - {fileID: 1230141826}
+  - {fileID: 395236819}
+  - {fileID: 1912390549}
+  - {fileID: 1238323923}
+  textColor: {r: 0.22352941, g: 0.16470589, b: 0.105882354, a: 1}
 --- !u!1 &147389388
 GameObject:
   m_ObjectHideFlags: 0
@@ -77549,6 +77573,7 @@ MonoBehaviour:
   battleVideoFacesLeft: 1
   ravenScareDistance: 3.85
   ravenTakeoffSound: {fileID: 8300000, guid: b4ed0b222a39cd84191d49eb7661b57e, type: 3}
+  battleInteractionDistance: 4
   battleVictoryBanner: {fileID: 2059725021}
   battleVictoryEchoes:
   - {fileID: 1418003946}
@@ -84434,7 +84459,7 @@ GameObject:
   m_Component:
   - component: {fileID: 211998718}
   m_Layer: 5
-  m_Name: Quest_04_Open
+  m_Name: Quest_04
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -95281,11 +95306,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClickSpawnMarker
   radius: 0.5
-  color:
-    r: 0.2
-    g: 0.8
-    b: 1
-    a: 0.3
+  color: {r: 0.2, g: 0.8, b: 1, a: 0.3}
   text: Tier1
 --- !u!114 &241304515
 MonoBehaviour:
@@ -100943,7 +100964,7 @@ GameObject:
   m_Component:
   - component: {fileID: 255815946}
   m_Layer: 5
-  m_Name: Quest_01_Completed
+  m_Name: Quest_01
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -102587,11 +102608,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClickSpawnMarker
   radius: 0.5
-  color:
-    r: 0.2
-    g: 0.8
-    b: 1
-    a: 0.3
+  color: {r: 0.2, g: 0.8, b: 1, a: 0.3}
   text: Tier1
 --- !u!114 &259273614
 MonoBehaviour:
@@ -113664,7 +113681,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.54, y: 0.15}
   m_AnchorMax: {x: 0.91, y: 0.89}
-  m_AnchoredPosition: {x: 47.92517, y: -40.100464}
+  m_AnchoredPosition: {x: 47.92517, y: -40.100586}
   m_SizeDelta: {x: 41.4077, y: -130.6359}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &290020870
@@ -122168,7 +122185,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Speak to the gravekeeper
+  m_text: Visit the shop and buy an item
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
   m_sharedMaterial: {fileID: 708156447740326372, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
@@ -122201,7 +122218,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 64
+  m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 4096
   m_textAlignment: 65535
@@ -154706,7 +154723,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Light the chapel candles
+  m_text: Visit the forge and upgrade an item
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
   m_sharedMaterial: {fileID: 708156447740326372, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
@@ -154739,7 +154756,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 64
+  m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 4096
   m_textAlignment: 65535
@@ -199693,11 +199710,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClickSpawnMarker
   radius: 0.5
-  color:
-    r: 0.2
-    g: 0.8
-    b: 1
-    a: 0.3
+  color: {r: 0.2, g: 0.8, b: 1, a: 0.3}
   text: Tier1
 --- !u!114 &505704620
 MonoBehaviour:
@@ -222416,7 +222429,7 @@ GameObject:
   m_Component:
   - component: {fileID: 558688365}
   m_Layer: 5
-  m_Name: Quest_03_Completed
+  m_Name: Quest_03
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -227989,7 +228002,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Find the crypt key
+  m_text: Go down to the prison halls
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
   m_sharedMaterial: {fileID: 708156447740326372, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
@@ -234680,11 +234693,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClickSpawnMarker
   radius: 0.5
-  color:
-    r: 0.2
-    g: 0.8
-    b: 1
-    a: 0.3
+  color: {r: 0.2, g: 0.8, b: 1, a: 0.3}
   text: Tier1
 --- !u!114 &591431620
 MonoBehaviour:
@@ -240766,7 +240775,7 @@ GameObject:
   m_Component:
   - component: {fileID: 606306331}
   m_Layer: 5
-  m_Name: Quest_06_Open
+  m_Name: Quest_06
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -273359,7 +273368,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -2.4824219, y: -14.820679}
+  m_AnchoredPosition: {x: -2.4824219, y: -14.820557}
   m_SizeDelta: {x: 13.31, y: -22.4873}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &689045008
@@ -275178,11 +275187,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp-Editor::ClickSpawnMarker
   radius: 0.5
-  color:
-    r: 0.2
-    g: 0.8
-    b: 1
-    a: 0.3
+  color: {r: 0.2, g: 0.8, b: 1, a: 0.3}
   text: Tier1
 --- !u!114 &692181041
 MonoBehaviour:
@@ -281231,7 +281236,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.54, y: 0.15}
   m_AnchorMax: {x: 0.91, y: 0.89}
-  m_AnchoredPosition: {x: 14, y: -7.897827}
+  m_AnchoredPosition: {x: 14, y: -7.897949}
   m_SizeDelta: {x: 0.074, y: -101.2631}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &707337955
@@ -311629,7 +311634,7 @@ GameObject:
   m_Component:
   - component: {fileID: 792863803}
   m_Layer: 5
-  m_Name: Quest_02_Completed
+  m_Name: Quest_02
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -317846,7 +317851,7 @@ GameObject:
   m_Component:
   - component: {fileID: 806993726}
   m_Layer: 5
-  m_Name: Quest_05_Open
+  m_Name: Quest_05
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -337514,7 +337519,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.54, y: 0.15}
   m_AnchorMax: {x: 0.91, y: 0.89}
-  m_AnchoredPosition: {x: 53.924194, y: -56.269165}
+  m_AnchoredPosition: {x: 53.924194, y: -56.269043}
   m_SizeDelta: {x: -79.7746, y: -156.37}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &861203593
@@ -338840,7 +338845,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &865166699
 RectTransform:
   m_ObjectHideFlags: 0
@@ -343162,7 +343167,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5152638567245083225, guid: 892e5e90d45276549af85a81f1bee786, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 18.349365
+      value: 18.349335
       objectReference: {fileID: 0}
     - target: {fileID: 5152638567245083225, guid: 892e5e90d45276549af85a81f1bee786, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -378027,7 +378032,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5152638567245083225, guid: 892e5e90d45276549af85a81f1bee786, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -54.099976
+      value: -54.099854
       objectReference: {fileID: 0}
     - target: {fileID: 5152638567245083225, guid: 892e5e90d45276549af85a81f1bee786, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -413496,7 +413501,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1053124192
 RectTransform:
   m_ObjectHideFlags: 0
@@ -484303,7 +484308,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1230141827
 RectTransform:
   m_ObjectHideFlags: 0
@@ -487881,7 +487886,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Break the castle's curse
+  m_text: Find and defeat the Cultist Boss
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
   m_sharedMaterial: {fileID: 708156447740326372, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
@@ -576274,7 +576279,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.54, y: 0.15}
   m_AnchorMax: {x: 0.91, y: 0.89}
-  m_AnchoredPosition: {x: 0.03503418, y: 13.541626}
+  m_AnchoredPosition: {x: 0.03503418, y: 13.541504}
   m_SizeDelta: {x: 0.074, y: -27.5536}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1473232542
@@ -578874,7 +578879,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.54, y: 0.15}
   m_AnchorMax: {x: 0.91, y: 0.89}
-  m_AnchoredPosition: {x: 45, y: -43.585083}
+  m_AnchoredPosition: {x: 45, y: -43.58496}
   m_SizeDelta: {x: -79.7746, y: -181.738}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1479886593
@@ -580423,7 +580428,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Reach the old estate
+  m_text: Visit the inn and recruit a team member
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
   m_sharedMaterial: {fileID: 708156447740326372, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
@@ -580456,7 +580461,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 64
+  m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 4096
   m_textAlignment: 65535
@@ -659680,7 +659685,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Search the ruined watchtower
+  m_text: Talk to Raven
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
   m_sharedMaterial: {fileID: 708156447740326372, guid: b096e6f5ed2163144afe49fb75f55e35, type: 2}
@@ -711059,7 +711064,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.54, y: 0.15}
   m_AnchorMax: {x: 0.91, y: 0.89}
-  m_AnchoredPosition: {x: -26, y: -15.605591}
+  m_AnchoredPosition: {x: -26, y: -15.605469}
   m_SizeDelta: {x: 0.074, y: -85.8479}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1815811859

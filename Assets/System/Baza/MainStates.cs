@@ -884,7 +884,11 @@ public class MainStates : MonoBehaviour
             EventManager.INV("equip_change", new ArgPass{});
         }
 
-        if (buying) OnBuy(moved);
+        if (buying)
+        {
+            OnBuy(moved);
+            DarkQuestList.Complete(DarkQuestList.Purchase);
+        }
         Save();
         SoundManager.instance?.PlayAny("shop_buy");
         return true;

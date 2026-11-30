@@ -414,6 +414,7 @@ public class MainCycleDark : MonoBehaviour
             canMovePrison = true;
             lift.transform.parent = dynScreen.transform;
             UpdatePrisonControls();
+            if (DarkQuestList.Complete(DarkQuestList.Prison)) MainStates.instance.Save();
         }, null, useRight:false, eachF: _ =>
         {
             if (prisonVisitActive && visit == prisonVisit && charLift.isActiveAndEnabled && Time.deltaTime > 0f)
@@ -545,6 +546,7 @@ public class MainCycleDark : MonoBehaviour
         StopStageCombat();
         HideBattleAnnouncement();
         ResetBattleDefeat();
+        HideBattleDistanceWarning();
         ResetRavenDialogue();
         ClearStagedCoffins();
         ClearBattleLootPouches();
@@ -996,7 +998,7 @@ public class MainCycleDark : MonoBehaviour
         if (battleMovementCamera == null || !battleMovementCamera.isActiveAndEnabled)
             battleMovementCamera = Camera.main;
         float delta = direction * battleMoveSpeed * deltaTime;
-        if (direction < 0) delta = Mathf.Max(delta, -battleBacktrackDistance - BattleTravelX);
+        if (direction < 0) delta = Mathf.Max(delta, GetBattleBacktrackDelta());
         if (battleMovementCamera == null) { SetBattleWalking(false); return; }
         if (Mathf.Approximately(delta, 0)) { SetBattleWalking(false); return; }
 
@@ -1032,8 +1034,11 @@ public class MainCycleDark : MonoBehaviour
             battleCameraHomeX = battleMovementCamera.transform.position.x;
             battleCameraMoved = true;
         }
-        battleMovementCamera.transform.position += Vector3.right * delta;
+        // Hold the camera at the edge of the background while the party closes the gap to the arch.
+        float previousCameraTravel = Mathf.Max(BattleTravelX, -battleBacktrackDistance);
         BattleTravelX += delta;
+        float cameraTravel = Mathf.Max(BattleTravelX, -battleBacktrackDistance);
+        battleMovementCamera.transform.position += Vector3.right * (cameraTravel - previousCameraTravel);
         UpdateBattleMinimapMarker(partyFront + delta);
         if (!Mathf.Approximately(delta, 0f)) footstepsMovementFrame = Time.frameCount;
         foreach (var member in battleMovingHeroes)
@@ -1213,6 +1218,10 @@ public class MainCycleDark : MonoBehaviour
         }
     }
 
+    [SerializeField, Min(0f)] private float battleInteractionDistance = 2f;
+    private Transform battleExitMarker;
+    private CanvasGroup battleDistanceWarning;
+    private Coroutine battleDistanceWarningRoutine;
     private readonly List<CanvasGroup> battleWorldInteractionGroups = new();
     private bool battleWorldInteractionsLocked;
     private bool BattleEncounterInProgress => battleEnemyEntrance != null || stageCombatActive ||
@@ -1226,6 +1235,9 @@ public class MainCycleDark : MonoBehaviour
             // Crypt Inspection already uses its group to track the background sprite's visibility.
             var target = button.TryGetComponent<CanvasGroup>(out _) ? button.transform.parent.gameObject : button.gameObject;
             RegisterBattleWorldInteraction(target);
+            var canvas = button.GetComponentInParent<Canvas>(true);
+            if (canvas != null && canvas.rootCanvas.renderMode == RenderMode.WorldSpace)
+                GuardBattleWorldButton(button);
         }
     }
 
@@ -1238,12 +1250,135 @@ public class MainCycleDark : MonoBehaviour
         battleWorldInteractionGroups.Add(group);
     }
 
+    private void GuardBattleWorldButton(Button button)
+    {
+        var action = button.onClick;
+        for (int i = 0; i < action.GetPersistentEventCount(); i++)
+        {
+            if (action.GetPersistentTarget(i) != this ||
+                action.GetPersistentMethodName(i) != nameof(ReturnFromBattleToMap)) continue;
+            battleExitMarker = button.transform;
+            break;
+        }
+        button.onClick = new Button.ButtonClickedEvent();
+        button.onClick.AddListener(() =>
+        {
+            if (battleEntryInProgress || !battleUI.activeInHierarchy || BattleEncounterInProgress || battleDefeatPending)
+                return;
+            if (!IsBattleObjectWithinReach(button.transform))
+            {
+                ShowBattleDistanceWarning();
+                return;
+            }
+            HideBattleDistanceWarning();
+            action.Invoke();
+        });
+    }
+
+    private float GetBattleBacktrackDelta()
+    {
+        float originalLimit = -battleBacktrackDistance - BattleTravelX;
+        if (battleExitMarker == null || !battleExitMarker.gameObject.activeInHierarchy) return originalLimit;
+
+        float rear = float.PositiveInfinity;
+        foreach (var member in battleMovingHeroes)
+        {
+            var unit = member.Hero;
+            if (unit.main != null && unit.main.activeInHierarchy && unit.GetPar("health") > 0)
+                rear = Mathf.Min(rear, unit.main.transform.position.x);
+        }
+
+        if (float.IsPositiveInfinity(rear)) return originalLimit;
+        const float stopWithinReach = .75f;
+        float exitDelta = battleExitMarker.position.x + battleInteractionDistance * stopWithinReach - rear;
+        return Mathf.Min(0f, Mathf.Min(originalLimit, exitDelta));
+    }
+
+    private bool IsBattleObjectWithinReach(Transform target)
+    {
+        float targetX = target.position.x;
+        foreach (var member in battleMovingHeroes)
+        {
+            var unit = member.Hero;
+            if (unit.main != null && unit.main.activeInHierarchy && unit.GetPar("health") > 0 &&
+                Mathf.Abs(unit.main.transform.position.x - targetX) <= battleInteractionDistance)
+                return true;
+        }
+        return false;
+    }
+
+    private void ShowBattleDistanceWarning()
+    {
+        if (battleDistanceWarning == null)
+        {
+            var panel = new GameObject("Interaction Distance Warning", typeof(RectTransform),
+                typeof(CanvasGroup), typeof(Image), typeof(Outline));
+            var rect = (RectTransform)panel.transform;
+            rect.SetParent(battleUI.transform, false);
+            rect.anchorMin = new Vector2(.19f, .78f);
+            rect.anchorMax = new Vector2(.81f, .78f);
+            rect.sizeDelta = new Vector2(0f, 62f);
+            rect.anchoredPosition = Vector2.zero;
+
+            var background = panel.GetComponent<Image>();
+            background.color = new Color(.075f, .052f, .037f, .96f);
+            background.raycastTarget = false;
+            var border = panel.GetComponent<Outline>();
+            border.effectColor = new Color(.65f, .47f, .24f, .9f);
+            border.effectDistance = new Vector2(1f, -1f);
+            battleDistanceWarning = panel.GetComponent<CanvasGroup>();
+            battleDistanceWarning.interactable = battleDistanceWarning.blocksRaycasts = false;
+
+            var caption = new GameObject("Message", typeof(RectTransform), typeof(TextMeshProUGUI));
+            var label = caption.GetComponent<TextMeshProUGUI>();
+            label.rectTransform.SetParent(rect, false);
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(14f, 4f);
+            label.rectTransform.offsetMax = new Vector2(-14f, -4f);
+            label.text = "You need to come closer to interact with an object";
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = new Color(.98f, .89f, .73f);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 16f;
+            label.fontSizeMax = 27f;
+            label.raycastTarget = false;
+        }
+
+        if (battleDistanceWarningRoutine != null) StopCoroutine(battleDistanceWarningRoutine);
+        battleDistanceWarning.alpha = 1f;
+        battleDistanceWarning.transform.SetAsLastSibling();
+        battleDistanceWarning.gameObject.SetActive(true);
+        battleDistanceWarningRoutine = StartCoroutine(FadeBattleDistanceWarning());
+    }
+
+    private IEnumerator FadeBattleDistanceWarning()
+    {
+        yield return new WaitForSecondsRealtime(2f);
+        const float duration = .28f;
+        for (float elapsed = 0; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        {
+            battleDistanceWarning.alpha = 1f - elapsed / duration;
+            yield return null;
+        }
+        battleDistanceWarning.gameObject.SetActive(false);
+        battleDistanceWarningRoutine = null;
+    }
+
+    private void HideBattleDistanceWarning()
+    {
+        if (battleDistanceWarningRoutine != null) StopCoroutine(battleDistanceWarningRoutine);
+        battleDistanceWarningRoutine = null;
+        if (battleDistanceWarning != null) battleDistanceWarning.gameObject.SetActive(false);
+    }
+
     private void UpdateBattleWorldInteractions()
     {
         bool locked = battleUI != null && battleUI.activeInHierarchy &&
             (BattleEncounterInProgress || battleDefeatPending);
         if (locked && !battleWorldInteractionsLocked)
         {
+            HideBattleDistanceWarning();
             battleUI.transform.Find("UI Crypt Inspection")?.gameObject.SetActive(false);
             battleUI.transform.Find("UI Amulet Inspection")?.gameObject.SetActive(false);
             var state = MainStates.instance;
@@ -1275,6 +1410,7 @@ public class MainCycleDark : MonoBehaviour
     private bool stageCombatActive;
     private bool stageCombatPending;
     private bool stageEncounterHasBoss;
+    private bool stageEncounterHasCultistBoss;
     [SerializeField] private CanvasGroup battleVictoryBanner;
     [SerializeField] private Graphic[] battleVictoryEchoes;
     [SerializeField] private CanvasGroup battleDefeatBanner;
@@ -1331,6 +1467,7 @@ public class MainCycleDark : MonoBehaviour
             }
             battleFinaleMarker.SetActive(true);
         }
+        if (stageEncounterHasCultistBoss) DarkQuestList.Complete(DarkQuestList.Cultist);
         AwardStageExperience(stageEncounterHasBoss ? 100 : 50);
         ShowBattleAnnouncement(battleVictoryBanner, battleVictoryEchoes, hold: 2.7f);
     }
@@ -1540,6 +1677,7 @@ public class MainCycleDark : MonoBehaviour
 
     private void ClearBattleStage()
     {
+        HideBattleDistanceWarning();
         ResetBattleDefeat();
         wonBattleEncounters = 0;
         if (battleFinaleMarker != null) battleFinaleMarker.SetActive(false);
@@ -1922,10 +2060,12 @@ public class MainCycleDark : MonoBehaviour
         battleEnemyEntrance = null;
         if (battleSpawnedEnemies.Count == 0 || battleInventoryHeroes.Count == 0) yield break;
         stageEncounterHasBoss = false;
+        stageEncounterHasCultistBoss = false;
         foreach (var spawned in battleSpawnedEnemies)
         {
             var enemy = spawned.GetComponent<ObjHolder>().obj;
-            if (enemy.dbID == "cultist_boss" || enemy.GetPar("is_boss") > 0) stageEncounterHasBoss = true;
+            if (enemy.dbID == "cultist_boss") stageEncounterHasCultistBoss = true;
+            if (stageEncounterHasCultistBoss || enemy.GetPar("is_boss") > 0) stageEncounterHasBoss = true;
             PrepareStageCombat(enemy);
             BattleEnemyClick.Attach(enemy);
         }
@@ -1988,6 +2128,7 @@ public class MainCycleDark : MonoBehaviour
         button.onClick.AddListener(() => OpenBattleLootPouch(inventory));
         battleGroundLoot.Add(inventory);
         RegisterBattleWorldInteraction(pouch);
+        GuardBattleWorldButton(button);
     }
 
     private void OpenBattleLootPouch(RObj pouch)
@@ -2011,7 +2152,13 @@ public class MainCycleDark : MonoBehaviour
         var state = MainStates.instance;
         var pouch = state?.curLoot;
         if (pouch == null || battleLootChest == null || !battleLootChest.isActiveAndEnabled) return;
-        if (!battleGroundLoot.Contains(pouch)) return;
+        if (!battleGroundLoot.Contains(pouch) || pouch.main == null) return;
+        if (!IsBattleObjectWithinReach(pouch.main.transform))
+        {
+            battleLootChest.gameObject.SetActive(false);
+            ShowBattleDistanceWarning();
+            return;
+        }
 
         // Snapshot the visible rewards because AddItem changes the pouch inventory.
         var rewards = pouch.inventory.FindAll(item => item.GetPar("amount") > 0);
@@ -2617,7 +2764,9 @@ public class MainCycleDark : MonoBehaviour
 
         XDdmgTrack.scaleMult = 0.3f;
 
-        if (starterPartyInitialized)
+        bool recruitedQuestCompleted = TavernDialogue.HasRecruitedCompanion() &&
+                                       DarkQuestList.Complete(DarkQuestList.Recruit);
+        if (starterPartyInitialized || recruitedQuestCompleted)
         {
             MainStates.instance.Save();
             PlayerPrefs.Save();
