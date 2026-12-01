@@ -1533,6 +1533,7 @@ public class MainCycleDark : MonoBehaviour
         foreach (var member in battleMovingHeroes)
         {
             if (!member.Participated) continue;
+            float previousLevel = member.InventoryHero.GetPar("level");
             state.AddItem(member.InventoryHero, "exp", amount);
 
             // Keep surviving combat copies current for the next encounter in this run.
@@ -1544,9 +1545,86 @@ public class MainCycleDark : MonoBehaviour
             activeProgress["c_exp"] = savedProgress["c_exp"];
             activeProgress["max_c_exp"] = savedProgress["max_c_exp"];
             member.Hero.RecalcPars();
+            if (member.InventoryHero.GetPar("level") > previousLevel)
+                StartCoroutine(ShowBattleHeroLevelUp(member.Hero));
         }
 
         state.Save();
+    }
+
+    private GameObject battleLevelUpEffectPrefab;
+
+    private IEnumerator ShowBattleHeroLevelUp(RObj hero)
+    {
+        if (!(battleUI.transform is RectTransform parent)) yield break;
+        var canvas = parent.GetComponentInParent<Canvas>();
+        var worldCamera = battleBarsCamera != null && battleBarsCamera.isActiveAndEnabled ? battleBarsCamera : Camera.main;
+        if (canvas == null || worldCamera == null) yield break;
+
+        canvas = canvas.rootCanvas;
+        var uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        var visual = hero.visMain != null ? hero.visMain.transform : hero.main.transform;
+        var head = visual.Find("head");
+        var visualRect = visual as RectTransform;
+        var popup = new GameObject("Hero Level Up", typeof(RectTransform), typeof(CanvasGroup));
+        popup.layer = battleUI.layer;
+        var rect = (RectTransform)popup.transform;
+        rect.SetParent(parent, false);
+        rect.sizeDelta = new Vector2(220f, 60f);
+        var group = popup.GetComponent<CanvasGroup>();
+        group.alpha = 0f;
+        group.interactable = false;
+        group.blocksRaycasts = false;
+
+        if (battleLevelUpEffectPrefab == null)
+            battleLevelUpEffectPrefab = Resources.Load<GameObject>("ForgeTextEffect26");
+        if (battleLevelUpEffectPrefab != null)
+        {
+            var effect = Instantiate(battleLevelUpEffectPrefab, rect, false);
+            effect.transform.localScale = new Vector3(20f, 12f, 1f);
+            foreach (var particles in effect.GetComponentsInChildren<ParticleSystem>())
+            {
+                var settings = particles.main;
+                settings.useUnscaledTime = true;
+            }
+        }
+
+        var labelObject = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        labelObject.layer = popup.layer;
+        var label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.rectTransform.SetParent(rect, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+        var bannerLabel = battleVictoryBanner != null ? battleVictoryBanner.GetComponentInChildren<TMP_Text>(true) : null;
+        if (bannerLabel != null) label.font = bannerLabel.font;
+        label.text = "LEVEL UP!";
+        label.fontSize = 32f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = new Color(1f, .89f, .53f);
+        label.raycastTarget = false;
+
+        const float lifetime = 2.6f;
+        var endOfFrame = new WaitForEndOfFrame();
+        float start = Time.unscaledTime;
+        while (rect != null && battleUI.activeInHierarchy && hero.main != null && hero.main.activeInHierarchy)
+        {
+            float elapsed = Time.unscaledTime - start;
+            if (elapsed >= lifetime) break;
+            var world = head != null ? head.position : visualRect != null
+                ? visualRect.TransformPoint(new Vector3(visualRect.rect.center.x, visualRect.rect.yMax))
+                : visual.position + Vector3.up;
+            var screen = worldCamera.WorldToScreenPoint(world);
+            if (screen.z > 0 && RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, uiCamera, out var point))
+            {
+                rect.localPosition = point + Vector2.up * Mathf.Lerp(32f, 48f, elapsed / lifetime);
+                group.alpha = Mathf.Min(Mathf.Clamp01(elapsed / .18f), Mathf.Clamp01((lifetime - elapsed) / .55f));
+            }
+            else group.alpha = 0f;
+            yield return endOfFrame;
+        }
+
+        if (popup != null) Destroy(popup);
     }
 
     private void ShowBattleTutorial()
