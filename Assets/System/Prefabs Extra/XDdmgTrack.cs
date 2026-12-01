@@ -12,6 +12,13 @@ public class XDdmgTrack : ComponentBehavior
     private float prevHp = -1;
 
     private Transform head;
+
+    private const float DamageBurstWindow = .55f;
+    private const float DamageSpreadStep = 12f;
+    private const float DamageSpawnSpacing = .22f;
+    private const int DamageSpreadPaths = 5;
+    private float lastDamageNumberAt = float.NegativeInfinity;
+    private int damageNumberInBurst;
     
     //
     private bool trackMana = true;
@@ -24,6 +31,8 @@ public class XDdmgTrack : ComponentBehavior
     {
         if (mon == owner && mon != null) return;
         mon = owner;
+        lastDamageNumberAt = float.NegativeInfinity;
+        damageNumberInBurst = 0;
         head = null;
         if (mon != null && mon.visuals.TryGetValue("vis_main", out var visual) && visual != null)
             head = visual.transform.Find("head");
@@ -42,6 +51,42 @@ public class XDdmgTrack : ComponentBehavior
         if (pars.ContainsKey("mana"))
             trackMana = false;
 
+    }
+
+    private DamageNumber SpawnDamageNumber(Vector3 where, float damage, Vector3 direction)
+    {
+        var prefab = UtilsControl.Instance.prefab;
+        float now = prefab.unscaledTime ? Time.unscaledTime : Time.time;
+        damageNumberInBurst = now - lastDamageNumberAt <= DamageBurstWindow
+            ? (damageNumberInBurst + 1) % DamageSpreadPaths
+            : 0;
+        lastDamageNumberAt = now;
+
+        var motion = prefab.lerpSettings;
+        bool directed = direction.sqrMagnitude > .0001f;
+        if (prefab.enableLerp && (directed || damageNumberInBurst != 0))
+        {
+            var camera = Camera.main;
+            var right = camera != null ? camera.transform.right : prefab.GetFreshRightVector();
+            float offset = directed ? Vector3.Dot(direction.normalized, right) * .55f : 0f;
+            if (damageNumberInBurst != 0)
+            {
+                // Use both sides of the original path before widening the fan.
+                int side = damageNumberInBurst % 2 == 0 ? 1 : -1;
+                int lane = side * ((damageNumberInBurst + 1) / 2);
+                where += right * (lane * DamageSpawnSpacing);
+                float spread = lane * DamageSpreadStep;
+                float rise = Mathf.Max(.1f, (motion.minY + motion.maxY) * .5f);
+                float angle = Mathf.Atan2(offset, rise) + spread * Mathf.Deg2Rad;
+                offset = Mathf.Tan(angle) * rise;
+                motion.minY = motion.maxY = rise;
+            }
+            motion.minX = motion.maxX = offset;
+            motion.randomFlip = false;
+        }
+        var number = prefab.Spawn(where, damage);
+        number.lerpSettings = motion;
+        return number;
     }
 
     // Called by parameter mutations; no per-frame polling.
@@ -70,19 +115,7 @@ public class XDdmgTrack : ComponentBehavior
             var dlt = hpDlt;
             if (dlt < 0)
             {
-                DamageNumber newDamageNumber = UtilsControl.Instance.prefab.Spawn(where, dlt);
-                if (damageDirection.sqrMagnitude > .0001f && newDamageNumber.enableLerp)
-                {
-                    var camera = Camera.main;
-                    Vector3 right = camera != null ? camera.transform.right : newDamageNumber.GetFreshRightVector();
-                    float offset = Vector3.Dot(damageDirection.normalized, right) * .55f;
-                    var motion = newDamageNumber.lerpSettings;
-                    motion.minX = motion.maxX = offset;
-                    motion.randomFlip = false;
-                    newDamageNumber.lerpSettings = motion;
-                }
-                else
-                    newDamageNumber.lerpSettings = UtilsControl.Instance.prefab.lerpSettings;
+                DamageNumber newDamageNumber = SpawnDamageNumber(where, dlt, damageDirection);
 
                 if (mon.GetPar("was_crit") > 0)
                 {

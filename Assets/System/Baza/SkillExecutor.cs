@@ -17,6 +17,11 @@ public class SkillExecutor : MonoBehaviour
     private const float CultistChainImpactTime = 1f;
     internal const string CultistChainWheelSkill = "cultist_chain_wheel";
     private const string WarriorUltimate = "ult_warrior";
+    private const string AssassinUltimate = "ult_thief";
+    // The four blade passes span frames 32 through 54 of assasin_ult at 24 fps.
+    private const int AssassinHits = 4;
+    private const float AssassinFirstHitTime = 32f / 24f;
+    private const float AssassinHitInterval = (54f - 32f) / (24f * (AssassinHits - 1));
     // Laser attack starts emitting at .3s, with two .1s particle bursts per damage hit.
     private const int MageLaserHits = 5;
     private const float MageLaserStartDelay = .3f;
@@ -564,7 +569,7 @@ public class SkillExecutor : MonoBehaviour
     }
 
     internal static bool IsDarkHeroUltimate(string id) =>
-        id == "ult_thief" || id == WarriorUltimate || id == "ult_mage";
+        id == AssassinUltimate || id == WarriorUltimate || id == "ult_mage";
 
     private static bool IsUltimateParticipantActive(RObj unit) =>
         unit?.main != null && unit.main.activeInHierarchy && unit.GetPar("health") > 0;
@@ -664,7 +669,8 @@ public class SkillExecutor : MonoBehaviour
         UiLoopVideo video, XDanimator animator, bool approach)
     {
         using var action = UnitActionTracker.Begin(caster);
-        float impactTime = Mathf.Max(0, skill.GetPar("ult_impact_ms")) / 1000f;
+        bool assassin = skill.dbObj.ID == AssassinUltimate;
+        float impactTime = assassin ? AssassinFirstHitTime : Mathf.Max(0, skill.GetPar("ult_impact_ms")) / 1000f;
         float deadline = Time.unscaledTime + video.GetAnimationDuration("ult") + 5f;
         bool mage = skill.dbObj.ID == "ult_mage";
         bool castStarted = false;
@@ -689,6 +695,7 @@ public class SkillExecutor : MonoBehaviour
                 {
                     if (!IsUltimateParticipantActive(target)) continue;
                     if (mage) MainStates.instance.DealDamage(target, skill, MageLaserHits, MageLaserHitInterval);
+                    else if (assassin) MainStates.instance.DealDamage(target, skill, AssassinHits, AssassinHitInterval);
                     else MainStates.instance.DealDamage(target, skill);
                 }
             }
@@ -1293,7 +1300,7 @@ public class SkillExecutor : MonoBehaviour
     }
 
     public static bool UsesNaprig(RObj skill) =>
-        skill.dbObj.ID == "ult_warrior" || skill.dbObj.ID == "ult_thief" ||
+        skill.dbObj.ID == "ult_warrior" || skill.dbObj.ID == AssassinUltimate ||
         (ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.use_naprig) == 1 &&
          (skill.dbObj.ID == "basic_melee" || skill.dbObj.ID == CultistChainWheelSkill || skill.GetPar("use_naprig") > 0));
 
