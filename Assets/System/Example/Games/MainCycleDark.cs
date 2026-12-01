@@ -426,18 +426,48 @@ public class MainCycleDark : MonoBehaviour
     public AudioClip musicMain;
 
     [SerializeField] private AudioClip footstepsClip;
+    [SerializeField] private AudioClip attackFootstepsClip;
     [SerializeField, Range(0f, 1f)] private float footstepsVolume = .55f;
     private AudioSource footstepsSource;
     private int footstepsMovementFrame = -1;
 
-    private void TrackNaprigFootsteps(Transform actor)
+    private AudioSource attackFootstepsSource;
+    private RObj attackFootstepsUnit;
+    private int attackFootstepsFrame = -1;
+
+    private void TrackNaprigFootsteps(RObj actor, float duration)
     {
-        if (battleUI != null && battleUI.activeInHierarchy && heroes != null && actor.IsChildOf(heroes.transform))
-            footstepsMovementFrame = Time.frameCount;
+        if (battleUI == null || !battleUI.activeInHierarchy || attackFootstepsClip == null ||
+            actor.dbID == "cultist_boss" || duration <= 0f) return;
+
+        attackFootstepsFrame = Time.frameCount;
+        if (ReferenceEquals(attackFootstepsUnit, actor)) return;
+
+        if (attackFootstepsSource == null)
+        {
+            attackFootstepsSource = gameObject.AddComponent<AudioSource>();
+            attackFootstepsSource.playOnAwake = false;
+            attackFootstepsSource.spatialBlend = 0f;
+        }
+
+        attackFootstepsUnit = actor;
+        attackFootstepsSource.clip = attackFootstepsClip;
+        attackFootstepsSource.volume = GetFootstepVolume();
+        attackFootstepsSource.pitch = Mathf.Clamp(attackFootstepsClip.length * Time.timeScale / duration, .65f, 3f);
+        attackFootstepsSource.Play();
+    }
+
+    private void StopAttackFootsteps()
+    {
+        if (attackFootstepsUnit == null) return;
+        attackFootstepsUnit = null;
+        attackFootstepsFrame = -1;
+        if (attackFootstepsSource != null) attackFootstepsSource.Stop();
     }
 
     private void UpdateFootsteps()
     {
+        if (attackFootstepsFrame != Time.frameCount) StopAttackFootsteps();
         if (footstepsMovementFrame != Time.frameCount || footstepsClip == null)
         {
             if (footstepsSource != null && footstepsSource.isPlaying) footstepsSource.Stop();
@@ -453,11 +483,16 @@ public class MainCycleDark : MonoBehaviour
             footstepsSource.clip = footstepsClip;
         }
 
+        footstepsSource.volume = GetFootstepVolume();
+        if (!footstepsSource.isPlaying) footstepsSource.Play();
+    }
+
+    private float GetFootstepVolume()
+    {
         float volume = 1f;
         if (MainStates.instance != null && MainStates.instance.all.TryGetValue("settings", out var settings))
             volume = settings.GetPar("volume_sound");
-        footstepsSource.volume = Mathf.Clamp01(footstepsVolume * volume);
-        if (!footstepsSource.isPlaying) footstepsSource.Play();
+        return Mathf.Clamp01(footstepsVolume * volume);
     }
     public void MusicCheck()
     {
@@ -539,6 +574,7 @@ public class MainCycleDark : MonoBehaviour
         ClearInventoryDragHighlight();
         footstepsMovementFrame = -1;
         if (footstepsSource != null) footstepsSource.Stop();
+        StopAttackFootsteps();
         StopPrisonMovement();
         SetBattleWalking(false);
         if (SkillExecutor.instance != null) SkillExecutor.instance.StageEnemySummon -= TrySummonStageEnemy;
@@ -560,6 +596,7 @@ public class MainCycleDark : MonoBehaviour
         {
             footstepsMovementFrame = -1;
             if (footstepsSource != null) footstepsSource.Stop();
+            StopAttackFootsteps();
             StopPrisonMovement();
             SetBattleWalking(false);
         }

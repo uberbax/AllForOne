@@ -2529,7 +2529,7 @@ public class MainStates : MonoBehaviour
     }
     
     public event Action<RObj, RObj, float> ItemReceived;
-    public event Action<Transform> NaprigApproachMoved;
+    public event Action<RObj, float> NaprigApproachMoved;
 
     public void AddItem(RObj who, RObj what, bool overIndex = false)
     {
@@ -3873,7 +3873,11 @@ public class MainStates : MonoBehaviour
                 }
             }
             if (who.main == null || !who.main.activeInHierarchy || who.GetPar("health") <= 0) yield break;
-            UtilsControl.Instance.MoveTo(who.main.transform, 5, destination, () =>
+            const float approachSpeed = 5f;
+            float overrideSpeed = ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.over_proj_spd);
+            float duration = Vector3.Distance(who.main.transform.position, destination) /
+                             (overrideSpeed > 0f ? overrideSpeed : approachSpeed);
+            UtilsControl.Instance.MoveTo(who.main.transform, approachSpeed, destination, () =>
             {
                 if (who.main == null || !who.main.activeInHierarchy || who.GetPar("health") <= 0)
                 {
@@ -3885,7 +3889,7 @@ public class MainStates : MonoBehaviour
             {
                 if (NaprigApproachMoved != null && Time.deltaTime > 0f && actor != null &&
                     actor.gameObject.activeInHierarchy && who.GetPar("health") > 0f && actor.position != destination)
-                    NaprigApproachMoved.Invoke(actor);
+                    NaprigApproachMoved.Invoke(who, duration);
             }, ignoreFlip: true);
             handedOff = true;
         }
