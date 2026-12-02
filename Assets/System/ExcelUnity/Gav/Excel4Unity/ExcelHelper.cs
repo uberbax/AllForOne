@@ -172,7 +172,7 @@ public class ExcelHelper
         {
             double number;
             if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out number))
-                return number.ToString(CultureInfo.CurrentCulture);
+                return number.ToString(CultureInfo.InvariantCulture);
         }
 
         return value;

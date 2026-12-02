@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using OfficeOpenXml;
 using System.Text;
+using System.Globalization;
 
 public class ExcelTable
 {
@@ -39,7 +40,10 @@ public class ExcelTable
             for (int column = 1; column <= NumberOfColumns; column++)
             {
                 object value = sheet.GetValue(row, column);
-                rowCells.Add(column, new ExcelTableCell(row, column, value == null ? "" : value.ToString()));
+                string text = value is double number
+                    ? number.ToString(CultureInfo.InvariantCulture)
+                    : value?.ToString() ?? string.Empty;
+                rowCells.Add(column, new ExcelTableCell(row, column, text));
             }
             cells.Add(row, rowCells);
         }
