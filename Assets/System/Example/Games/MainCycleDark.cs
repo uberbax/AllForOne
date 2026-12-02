@@ -12,6 +12,12 @@ using UnityEngine.Diagnostics;
 using UnityEngine.UI;
 using Random = UnityEngine.Random;
 
+public interface IBattleEntranceEffect
+{
+    void Cover();
+    float BeginReveal();
+}
+
 public class MainCycleDark : MonoBehaviour
 {
     [HelpBox("Set this", MessageMode.Warning)]  
@@ -2025,7 +2031,11 @@ public class MainCycleDark : MonoBehaviour
 
                 var preview = CreateStageEnemyVisual(id, slot, position);
                 var video = preview.visMain.GetComponent<UiLoopVideo>();
-                if (video != null && video.HasAnimation("appear")) video.HoldFirstFrame("appear");
+                if (video != null && video.HasAnimation("appear"))
+                {
+                    video.HoldFirstFrame("appear");
+                    video.GetComponentInChildren<IBattleEntranceEffect>()?.Cover();
+                }
                 stagedCoffins.Add(key, preview);
             }
             else if (stagedCoffins.Remove(key, out var coffin))
@@ -2139,14 +2149,16 @@ public class MainCycleDark : MonoBehaviour
 
     private IEnumerator PlayBattleEnemyEntrance()
     {
-        var appearing = new List<(UiLoopVideo Video, float Deadline)>();
+        var appearing = new List<(UiLoopVideo Video, float? PlayAt, float Deadline)>();
         foreach (var spawned in battleSpawnedEnemies)
         {
             var enemy = spawned.GetComponent<ObjHolder>().obj;
             var video = enemy.visMain.GetComponent<UiLoopVideo>();
             if (video == null || !video.HasAnimation("appear")) continue;
-            video.Play("appear");
-            appearing.Add((video, Time.unscaledTime + video.GetAnimationDuration("appear") + EnemyAppearanceDecodeGrace));
+            float delay = video.GetComponentInChildren<IBattleEntranceEffect>()?.BeginReveal() ?? 0f;
+            float start = Time.unscaledTime + delay;
+            if (delay <= 0f) video.Play("appear");
+            appearing.Add((video, delay > 0f ? start : (float?)null, start + video.GetAnimationDuration("appear") + EnemyAppearanceDecodeGrace));
         }
 
         // Each enemy starts preparing idle as soon as its own clip ends.
@@ -2156,7 +2168,14 @@ public class MainCycleDark : MonoBehaviour
             yield return null;
             for (int i = appearing.Count - 1; i >= 0; i--)
             {
-                var (video, deadline) = appearing[i];
+                var (video, playAt, deadline) = appearing[i];
+                if (video != null && playAt.HasValue)
+                {
+                    if (Time.unscaledTime < playAt.Value) continue;
+                    video.Play("appear");
+                    appearing[i] = (video, null, deadline);
+                    continue;
+                }
                 if (video != null && !video.IsAnimationFinished("appear") && Time.unscaledTime < deadline) continue;
                 if (video != null)
                 {
