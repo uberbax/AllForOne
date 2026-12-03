@@ -13,6 +13,8 @@ namespace BRATANDRONIKLIB
         [SerializeField, Min(.01f)] private float worldSlashScale = 1f;
         [SerializeField] private float worldSlashAngle;
         [SerializeField] private float alternateSlashAngle;
+        [SerializeField, Min(1f)] private float secondHitPlaybackSpeed = 1f;
+        [SerializeField, Min(0f), Tooltip("Playback speed of the second slash. Zero uses the shared hit speed.")] private float secondSlashSpeedOverride;
         public Transform battleActors;
         public SpriteRenderer slot;
         public Camera battleCamera;
@@ -21,9 +23,13 @@ namespace BRATANDRONIKLIB
         public int secondHitFrame = -1;
         public Vector2 firstHitUV;
         public Vector2 secondHitUV;
+        public int thirdHitFrame = -1;
+        public Vector2 thirdHitUV;
+        [SerializeField] private float thirdSlashAngle;
         public float effectHeight = .92f;
 
         private GameObject preview;
+        private GameObject firstSlash;
         private UiLoopVideo actor;
         private UiLoopVideo original;
         private CanvasGroup hiddenGroup;
@@ -103,15 +109,16 @@ namespace BRATANDRONIKLIB
         {
             actor.PlayFrameSyncedAttack();
             float deadline=Time.unscaledTime+actor.GetAnimationDuration("attack")+10f;
-            bool first=false, second=false, shown=false;
+            bool first=false, second=false, third=false, shown=false;
             while (Time.unscaledTime < deadline)
             {
                 Follow();
                 if (actor.TryGetAnimationFrame("attack",out long frame))
                 {
                     if (!shown) { HideOriginal(); shown=true; }
-                    if (!first && frame>=firstHitFrame) { Strike(firstHitUV,false); first=true; }
-                    if (!second && secondHitFrame>=0 && frame>=secondHitFrame) { Strike(secondHitUV,true); second=true; }
+                    if (!first && frame>=firstHitFrame) { Strike(firstHitUV, worldSlashAngle, Hit.First); first=true; }
+                    if (!second && secondHitFrame>=0 && frame>=secondHitFrame) { Strike(secondHitUV, alternateSlashAngle, Hit.Second); second=true; }
+                    if (!third && thirdHitFrame>=0 && frame>=thirdHitFrame) { Strike(thirdHitUV, thirdSlashAngle, Hit.Third); third=true; }
                 }
                 if (actor.IsAnimationFinished("attack")) break;
                 yield return null;
@@ -144,13 +151,14 @@ namespace BRATANDRONIKLIB
             }
         }
 
-        private void Strike(Vector2 uv,bool alternate)
+        private enum Hit { First, Second, Third }
+
+        private void Strike(Vector2 uv, float angle, Hit hit)
         {
             var framing=actor.GetComponent<UiVideoAspect>();
             if (!framing.TryGetWorldPoint(uv,out var position)) return;
             if (worldSlashPrefab)
             {
-                var angle = alternate ? alternateSlashAngle : worldSlashAngle;
                 var rotation = Quaternion.Euler(0f, 0f, angle);
                 if (battleCamera) rotation = battleCamera.transform.rotation * rotation;
                 var effect = Instantiate(worldSlashPrefab, position, rotation, preview.transform);
@@ -167,6 +175,15 @@ namespace BRATANDRONIKLIB
                     var settings = particles.main;
                     settings.useUnscaledTime = true;
                 }
+                if (hit == Hit.Second && (secondHitPlaybackSpeed > 1f || secondSlashSpeedOverride > 0f))
+                {
+                    SpeedUpSlash(firstSlash, secondHitPlaybackSpeed);
+                    SpeedUpSlash(effect, secondSlashSpeedOverride > 0f ? secondSlashSpeedOverride : secondHitPlaybackSpeed);
+                }
+                else if (hit == Hit.First && secondHitFrame >= 0)
+                {
+                    firstSlash = effect;
+                }
                 return;
             }
 
@@ -174,7 +191,17 @@ namespace BRATANDRONIKLIB
             slash.rectTransform.sizeDelta=Vector2.one*height*effectHeight;
             slash.transform.position=position;
             slash.raycastTarget=false;
-            slash.Begin(alternate);
+            slash.Begin(hit == Hit.Second);
+        }
+
+        private static void SpeedUpSlash(GameObject effect, float speed)
+        {
+            if (!effect) return;
+            foreach (var system in effect.GetComponentsInChildren<ParticleSystem>())
+            {
+                var settings = system.main;
+                settings.simulationSpeed *= speed;
+            }
         }
 
         private void OnDisable()
@@ -195,6 +222,7 @@ namespace BRATANDRONIKLIB
             if (preview) { preview.SetActive(false); Destroy(preview); }
             hidSlot=false;
             hiddenGroup=null;
+            firstSlash=null;
             preview=null;
             original=null;
         }
