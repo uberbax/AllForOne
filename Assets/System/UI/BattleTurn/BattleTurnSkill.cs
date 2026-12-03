@@ -1,8 +1,9 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 [RequireComponent(typeof(ObjHolder), typeof(Button))]
-public sealed class BattleTurnSkill : MonoBehaviour
+public sealed class BattleTurnSkill : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [SerializeField] private GameObject unavailable;
     [SerializeField] private GameObject readyFrame;
@@ -14,6 +15,22 @@ public sealed class BattleTurnSkill : MonoBehaviour
         holder = GetComponent<ObjHolder>();
         button = GetComponent<Button>();
     }
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        var popups = PopupoManager.instance;
+        if (popups != null) popups.ShowSkillTooltip(transform, holder.obj);
+    }
+
+    public void OnPointerExit(PointerEventData eventData) => HideTooltip();
+
+    private void OnDisable() => HideTooltip();
+
+    private void HideTooltip()
+    {
+        var popups = PopupoManager.instance;
+        if (popups != null) popups.HideSkillTooltip(transform);
+    }
+
     private void LateUpdate()
     {
         var skill = holder.obj;

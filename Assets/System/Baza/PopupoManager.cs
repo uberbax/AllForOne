@@ -15,6 +15,9 @@ public class PopupoManager : MonoBehaviour
     public StringObjectDictionary insiders;
 
     public GameObject tooltip;
+    [SerializeField] private GameObject skillTooltip;
+    private ObjHolder skillTooltipHolder;
+    private Transform skillTooltipSource;
     public GameObject alert;
     public TextMeshProUGUI alertTxt;
     
@@ -140,6 +143,28 @@ public class PopupoManager : MonoBehaviour
     public void HideTooltip()
     {
         tooltip.SetActive(false);
+    }
+
+    public void ShowSkillTooltip(Transform source, RObj skill)
+    {
+        if (skillTooltip == null || skill == null || Tooltip.noTooltip || DragObject.inDrag) return;
+        if (skillTooltipHolder == null) skillTooltipHolder = skillTooltip.GetComponentInChildren<ObjHolder>(true);
+        if (skillTooltipHolder == null) return;
+
+        HideTooltip();
+        skillTooltipHolder.noTrack = true;
+        skillTooltipHolder.obj = skill;
+        skillTooltipSource = source;
+        skillTooltip.SetActive(true);
+        PlaceBottomLeftToSourceTopRight(source, (RectTransform)skillTooltip.transform);
+    }
+
+    public void HideSkillTooltip(Transform source)
+    {
+        if (skillTooltipSource != source || skillTooltip == null) return;
+        skillTooltipSource = null;
+        skillTooltip.SetActive(false);
+        if (skillTooltipHolder != null) skillTooltipHolder.obj = null;
     }
 
     private float dx = 20;
