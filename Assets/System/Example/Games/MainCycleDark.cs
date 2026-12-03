@@ -520,6 +520,7 @@ public class MainCycleDark : MonoBehaviour
         UpdateBattleHeroBars();
         MusicCheck();
         UpdateFootsteps();
+        if (!battleFootstepFog) ClearBattleFogWake();
         //if (canMovePrison && prisonScrollInitialized && cages != null && lift != null)
         //    lift.transform.position = cages.transform.TransformPoint(prisonLiftHome);
     }
@@ -583,6 +584,7 @@ public class MainCycleDark : MonoBehaviour
         StopAttackFootsteps();
         StopPrisonMovement();
         SetBattleWalking(false);
+        ClearBattleFogWake();
         if (SkillExecutor.instance != null) SkillExecutor.instance.StageEnemySummon -= TrySummonStageEnemy;
         if (MainStates.instance != null) MainStates.instance.NaprigApproachMoved -= TrackNaprigFootsteps;
         StopStageCombat();
@@ -984,6 +986,10 @@ public class MainCycleDark : MonoBehaviour
     [SerializeField, Min(0)] private float battleMoveSpeed = 2.5f;
     [SerializeField, Min(0)] private float battleBacktrackDistance = 1.4f;
     [SerializeField] private bool battleVideoFacesLeft = true;
+    [SerializeField, Tooltip("Make ground fog curl around the heroes' feet as they walk in battle.")]
+    private bool battleFootstepFog = true;
+    private ParticleSystem battleFogWake;
+    private bool battleFogWakeSourceChecked;
     private readonly List<BattleHeroMovement> battleMovingHeroes = new List<BattleHeroMovement>();
     private bool battleWalking;
     private Camera battleMovementCamera;
@@ -1006,6 +1012,9 @@ public class MainCycleDark : MonoBehaviour
         public bool Participated;
         public UiLoopVideo Video;
         public bool HasWalk;
+        public Transform Feet;
+        public float FogStepRemaining;
+        public bool FogStepAlternate;
     }
 
     private void HandleBattleMovement()
@@ -1091,6 +1100,7 @@ public class MainCycleDark : MonoBehaviour
             float previousX = actor.position.x;
             actor.position += Vector3.right * delta;
             member.Hero.Position = actor.position;
+            if (battleFootstepFog && delta != 0f) EmitBattleFogStep(member, actor.position, delta);
             if (ravenScareDistance <= 0f) continue;
             foreach (var raven in battleRavens)
                 if (raven != null && raven.ScareIfNear(previousX, actor.position.x, ravenScareDistance, ravenTakeoffCallback))
@@ -1111,6 +1121,112 @@ public class MainCycleDark : MonoBehaviour
                 battleEnemyEntrance = StartCoroutine(PlayBattleEnemyEntrance());
             }
         }
+    }
+
+    private void EmitBattleFogStep(BattleHeroMovement member, Vector3 actorPosition, float delta)
+    {
+        const float stepSpacing = .64f;
+        member.FogStepRemaining -= Mathf.Abs(delta);
+        if (member.FogStepRemaining > 0f) return;
+        member.FogStepRemaining += Mathf.Max(stepSpacing, Mathf.Abs(delta));
+
+        if (!battleFogWakeSourceChecked)
+        {
+            battleFogWakeSourceChecked = true;
+            CreateBattleFogWake();
+        }
+        if (battleFogWake == null) return;
+        if (!battleFogWake.isPlaying) battleFogWake.Play(false);
+
+        var feet = member.Feet != null ? member.Feet.position : actorPosition;
+        float direction = Mathf.Sign(delta);
+        member.FogStepAlternate = !member.FogStepAlternate;
+        feet.x += direction * (member.FogStepAlternate ? .1f : -.1f);
+        feet.y += .035f;
+        for (int i = 0; i < 3; i++)
+        {
+            bool trailing = i != 2;
+            float drift = direction * (trailing ? -.1f - .28f * i : .28f);
+            var puff = new ParticleSystem.EmitParams
+            {
+                position = feet + new Vector3(drift * .24f, i * .023f, 0f),
+                velocity = new Vector3(drift, 0f, 0f),
+                startLifetime = 1.05f + .18f * i,
+                startSize3D = new Vector3(.84f + .11f * i, .29f + .035f * i, 1f),
+                startColor = new Color(.59f, .66f, .70f, trailing ? .34f : .22f),
+                rotation = drift * 80f
+            };
+            battleFogWake.Emit(puff, 1);
+        }
+    }
+
+    private void CreateBattleFogWake()
+    {
+        ParticleSystemRenderer source = null;
+        foreach (var background in battleBgs)
+        {
+            if (background == null) continue;
+            var groundFog = background.transform.Find("Layer Fog/Ground Fog");
+            if (groundFog != null && groundFog.TryGetComponent(out source) && source.sharedMaterial != null) break;
+            source = null;
+        }
+        if (source == null) return;
+
+        var wake = new GameObject("Battle Footstep Fog");
+        wake.layer = source.gameObject.layer;
+        wake.transform.SetParent(heroes.transform, false);
+        wake.SetActive(false);
+        battleFogWake = wake.AddComponent<ParticleSystem>();
+        var main = battleFogWake.main;
+        main.playOnAwake = false;
+        main.useUnscaledTime = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startSize3D = true;
+        main.maxParticles = 160;
+
+        var emission = battleFogWake.emission;
+        emission.enabled = false;
+        var shape = battleFogWake.shape;
+        shape.enabled = false;
+        var lifetime = battleFogWake.velocityOverLifetime;
+        lifetime.enabled = true;
+        lifetime.space = ParticleSystemSimulationSpace.World;
+        var noDrift = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Constant(0f, 1f, 0f));
+        lifetime.x = lifetime.z = noDrift;
+        lifetime.y = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, .07f), new Keyframe(.33f, .23f), new Keyframe(.78f, .025f), new Keyframe(1f, -.06f)));
+        var spin = battleFogWake.rotationOverLifetime;
+        spin.enabled = true;
+        spin.z = new ParticleSystem.MinMaxCurve(-.82f, .82f);
+        var size = battleFogWake.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+            new Keyframe(0f, .55f), new Keyframe(.42f, 1f), new Keyframe(1f, 1.55f)));
+        var fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, .19f),
+                new GradientAlphaKey(.53f, .52f), new GradientAlphaKey(0f, 1f) });
+        var color = battleFogWake.colorOverLifetime;
+        color.enabled = true;
+        color.color = fade;
+
+        var sheet = battleFogWake.textureSheetAnimation;
+        sheet.enabled = true;
+        sheet.numTilesX = sheet.numTilesY = 2;
+        sheet.startFrame = new ParticleSystem.MinMaxCurve(0f, .99f);
+        sheet.frameOverTime = 0f;
+
+        var renderer = wake.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = source.sharedMaterial;
+        renderer.sortingLayerID = source.sortingLayerID;
+        renderer.sortingOrder = source.sortingOrder + 1;
+        wake.SetActive(true);
+    }
+
+    private void ClearBattleFogWake()
+    {
+        if (battleFogWake != null && !battleFogWake.isStopped)
+            battleFogWake.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
     private static void UseHollowDialogueBorder(Transform border)
@@ -1550,8 +1666,9 @@ public class MainCycleDark : MonoBehaviour
             activeProgress["level"] = savedProgress["level"];
             activeProgress["c_exp"] = savedProgress["c_exp"];
             activeProgress["max_c_exp"] = savedProgress["max_c_exp"];
-            member.Hero.RecalcPars();
-            if (member.InventoryHero.GetPar("level") > previousLevel)
+            bool leveledUp = member.InventoryHero.GetPar("level") > previousLevel;
+            member.Hero.RecalcPars(showVitalNumbers: !leveledUp);
+            if (leveledUp)
                 StartCoroutine(ShowBattleHeroLevelUp(member.Hero));
         }
 
@@ -1798,6 +1915,7 @@ public class MainCycleDark : MonoBehaviour
 
     private void ClearBattleStage()
     {
+        ClearBattleFogWake();
         HideBattleDistanceWarning();
         ResetBattleDefeat();
         wonBattleEncounters = 0;
@@ -1898,7 +2016,8 @@ public class MainCycleDark : MonoBehaviour
             PrepareStageCombat(copy);
             battleMovingHeroes.Add(new BattleHeroMovement
             {
-                Hero = copy, InventoryHero = hero, Video = video, HasWalk = video != null && video.HasAnimation("walk")
+                Hero = copy, InventoryHero = hero, Video = video, HasWalk = video != null && video.HasAnimation("walk"),
+                Feet = copy.visMain.transform.Find("legs"), FogStepRemaining = index % 3 * .13f
             });
             index++;
         }

@@ -554,7 +554,7 @@ public class RObj
     }
 
     /// <summary>Groups nested mutations into one notification with actual before/after deltas.</summary>
-    public DmgTrackChange BeginDmgTrackChange(bool observe = true, Vector3 damageDirection = default)
+    public DmgTrackChange BeginDmgTrackChange(bool observe = true, Vector3 damageDirection = default, bool showVitalNumbers = true)
     {
         if (!observe) return default;
         if (dmgTrackChangeDepth++ == 0)
@@ -573,10 +573,10 @@ public class RObj
             if (dmgTrackReceiver != null || hpFlashReceiver != null || hpAnimatorReceiver != null || hpSplashReceiver != null || hpDeathReceiver != null || hpDropReceiver != null)
                 dmgTrackBefore = ReadDmgTrackValues(dmgTrackReceiver != null);
         }
-        return new DmgTrackChange(this);
+        return new DmgTrackChange(this, showVitalNumbers);
     }
 
-    private void EndDmgTrackChange()
+    private void EndDmgTrackChange(bool showVitalNumbers)
     {
         if (--dmgTrackChangeDepth != 0) return;
         var receiver = dmgTrackReceiver;
@@ -596,8 +596,10 @@ public class RObj
         try
         {
             if (hp < 0 && splash != null) splash.Changed(hp);
-            if (receiver != null && receiver.isActiveAndEnabled && (hp != 0 || mana != 0 || shield != 0 || message > 0))
-                receiver.Changed(hp, mana, shield, message, direction);
+            float numberHp = showVitalNumbers ? hp : 0f;
+            float numberMana = showVitalNumbers ? mana : 0f;
+            if (receiver != null && receiver.isActiveAndEnabled && (numberHp != 0 || numberMana != 0 || shield != 0 || message > 0))
+                receiver.Changed(numberHp, numberMana, shield, message, direction);
             if (hp != 0 && flash != null && flash.isActiveAndEnabled)
                 flash.Changed(hp);
             if (hp < 0 && animator != null && animator.isActiveAndEnabled)
@@ -622,8 +624,15 @@ public class RObj
     public readonly struct DmgTrackChange : IDisposable
     {
         private readonly RObj owner;
-        internal DmgTrackChange(RObj owner) { this.owner = owner; }
-        public void Dispose() { if (owner != null) owner.EndDmgTrackChange(); }
+        private readonly bool showVitalNumbers;
+
+        internal DmgTrackChange(RObj owner, bool showVitalNumbers)
+        {
+            this.owner = owner;
+            this.showVitalNumbers = showVitalNumbers;
+        }
+
+        public void Dispose() { if (owner != null) owner.EndDmgTrackChange(showVitalNumbers); }
     }
 
     private static bool IsDmgTrackParameter(string key)
@@ -632,9 +641,9 @@ public class RObj
             key == "registered_damage" || key == "show_message";
     }
 
-    public void RecalcPars()
+    public void RecalcPars(bool showVitalNumbers = true)
     {
-        using var dmgTrackChange = BeginDmgTrackChange();
+        using var dmgTrackChange = BeginDmgTrackChange(showVitalNumbers: showVitalNumbers);
 
         curPars.Clear();
         

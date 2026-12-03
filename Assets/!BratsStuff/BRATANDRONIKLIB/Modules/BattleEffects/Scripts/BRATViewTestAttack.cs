@@ -9,6 +9,10 @@ namespace BRATANDRONIKLIB
     {
         public UiLoopVideo actorPrefab;
         public BRATGraphicAttackSlash slashPrefab;
+        [SerializeField] private GameObject worldSlashPrefab;
+        [SerializeField, Min(.01f)] private float worldSlashScale = 1f;
+        [SerializeField] private float worldSlashAngle;
+        [SerializeField] private float alternateSlashAngle;
         public Transform battleActors;
         public SpriteRenderer slot;
         public Camera battleCamera;
@@ -33,7 +37,7 @@ namespace BRATANDRONIKLIB
 
         public void PlayPreview()
         {
-            if (playing != null || !isActiveAndEnabled || !slot || !actorPrefab || !slashPrefab) return;
+            if (playing != null || !isActiveAndEnabled || !slot || !actorPrefab || (!worldSlashPrefab && !slashPrefab)) return;
             CreatePreview();
             playing = StartCoroutine(ShowAttack());
         }
@@ -144,6 +148,28 @@ namespace BRATANDRONIKLIB
         {
             var framing=actor.GetComponent<UiVideoAspect>();
             if (!framing.TryGetWorldPoint(uv,out var position)) return;
+            if (worldSlashPrefab)
+            {
+                var angle = alternate ? alternateSlashAngle : worldSlashAngle;
+                var rotation = Quaternion.Euler(0f, 0f, angle);
+                if (battleCamera) rotation = battleCamera.transform.rotation * rotation;
+                var effect = Instantiate(worldSlashPrefab, position, rotation, preview.transform);
+                effect.transform.localScale *= height * effectHeight * worldSlashScale;
+
+                var canvas = preview.GetComponent<Canvas>();
+                foreach (var renderer in effect.GetComponentsInChildren<ParticleSystemRenderer>())
+                {
+                    renderer.sortingLayerID = canvas.sortingLayerID;
+                    renderer.sortingOrder += canvas.sortingOrder + 1;
+                }
+                foreach (var particles in effect.GetComponentsInChildren<ParticleSystem>())
+                {
+                    var settings = particles.main;
+                    settings.useUnscaledTime = true;
+                }
+                return;
+            }
+
             var slash=Instantiate(slashPrefab,preview.transform,false);
             slash.rectTransform.sizeDelta=Vector2.one*height*effectHeight;
             slash.transform.position=position;
