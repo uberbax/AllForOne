@@ -11,6 +11,7 @@ using Random = UnityEngine.Random;
 public class SkillExecutor : MonoBehaviour
 {
     public static SkillExecutor instance;
+    public static event Action<RObj, UiLoopVideo> BasicAttackVideoStarted;
     [SerializeField] private GameObject mageUltimateLaser;
     private const string StageSummonSkill = "summon_zombie1";
     // charVideo_cult_boss's attack forms the chain wheel around frame 24 at 24 fps.
@@ -194,6 +195,7 @@ public class SkillExecutor : MonoBehaviour
         string reqTag = "", Dictionary<string, float> addPars = null)
     {
         float d = 1e+10f;
+        bool playBasicAttackVfx = overPos == default && IsBasicAttackForVfx(who, skl);
         //cur weapon skill ?
         skl = who.GetSKillReplace(skl);
 
@@ -529,10 +531,10 @@ public class SkillExecutor : MonoBehaviour
             MainStates.instance.DoNaprig(who, target, () =>
             {
                 PlayNaprigAttack(who, skl, attackTarget);
-                ScheduleAttackProjectiles(who, attackVideo, LaunchProjectiles, projectileDelay);
+                ScheduleAttackProjectiles(who, attackVideo, LaunchProjectiles, projectileDelay, playBasicAttackVfx);
             });
         }
-        else ScheduleAttackProjectiles(who, attackVideo, LaunchProjectiles, projectileDelay);
+        else ScheduleAttackProjectiles(who, attackVideo, LaunchProjectiles, projectileDelay, playBasicAttackVfx);
 
         if (overPos == default)
             skl.SetPar("cd", skl.GetPar("cooldown"));
@@ -1032,6 +1034,7 @@ public class SkillExecutor : MonoBehaviour
                 var projectileOwner = lastWho;
                 var projectileSkill = lastSkl;
                 var projectileTarget = curTargeter.find;
+                bool playBasicAttackVfx = IsBasicAttackForVfx(projectileOwner, projectileSkill);
                 bool freeTargeting = MainStates.instance.freeTargeting;
                 bool useTargetedNaprig = UsesNaprig(projectileSkill);
                 var attackVideo = GetProjectileAttackVideo(projectileOwner, ll);
@@ -1215,7 +1218,7 @@ public class SkillExecutor : MonoBehaviour
                     MainStates.instance.DoNaprig(projectileOwner, pos + new Vector3(0, MainStates.instance.LIFT_PROJ, 0), () =>
                     {
                         PlayNaprigAttack(projectileOwner, projectileSkill, projectileSkill.exact);
-                        ScheduleAttackProjectiles(projectileOwner, attackVideo, LaunchTargetedProjectiles, projectileDelay);
+                        ScheduleAttackProjectiles(projectileOwner, attackVideo, LaunchTargetedProjectiles, projectileDelay, playBasicAttackVfx);
                     });
                 }
                 else
@@ -1223,7 +1226,7 @@ public class SkillExecutor : MonoBehaviour
                     if (attackVideo != null &&
                         projectileOwner.visuals.TryGetValue("animator", out var attackAnimator) && attackAnimator != null)
                         attackAnimator.GetComponentInChildren<XDanimator>()?.SetState("attack");
-                    ScheduleAttackProjectiles(projectileOwner, attackVideo, LaunchTargetedProjectiles, projectileDelay);
+                    ScheduleAttackProjectiles(projectileOwner, attackVideo, LaunchTargetedProjectiles, projectileDelay, playBasicAttackVfx);
                 }
 
                 lastSkl.SetPar("cd", lastSkl.GetPar("cooldown"));
@@ -1270,7 +1273,10 @@ public class SkillExecutor : MonoBehaviour
             effect.transform.localPosition = Vector3.zero;
     }
 
-    private void ScheduleAttackProjectiles(RObj who, UiLoopVideo video, Action launch, float delay)
+    private static bool IsBasicAttackForVfx(RObj who, RObj skill) =>
+        BasicAttackVideoStarted != null && who.GetBasicSkill()?.dbID == skill.dbID;
+
+    private void ScheduleAttackProjectiles(RObj who, UiLoopVideo video, Action launch, float delay, bool playBasicVfx)
     {
         if (video != null)
         {
@@ -1279,6 +1285,11 @@ public class SkillExecutor : MonoBehaviour
         }
         else
             UnitActionTracker.Schedule(who, launch, delay);
+
+        if (playBasicVfx && BasicAttackVideoStarted != null && MainStates.instance.inBattle &&
+            who.visMain != null &&
+            who.visMain.TryGetComponent<UiLoopVideo>(out var playback) && playback.isActiveAndEnabled)
+            BasicAttackVideoStarted.Invoke(who, playback);
     }
 
     private static IEnumerator WaitForAttackRelease(RObj who, UiLoopVideo video, Action launch, float delay)

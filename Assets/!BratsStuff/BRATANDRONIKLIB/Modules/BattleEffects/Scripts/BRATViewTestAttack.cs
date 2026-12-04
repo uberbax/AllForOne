@@ -10,7 +10,9 @@ namespace BRATANDRONIKLIB
         public UiLoopVideo actorPrefab;
         public BRATGraphicAttackSlash slashPrefab;
         [SerializeField] private GameObject worldSlashPrefab;
+        [SerializeField] private bool preserveWorldSlashPrefabRotation;
         [SerializeField, Min(.01f)] private float worldSlashScale = 1f;
+        [SerializeField] private float worldSlashPitch;
         [SerializeField] private float worldSlashAngle;
         [SerializeField] private float alternateSlashAngle;
         [SerializeField, Min(1f)] private float secondHitPlaybackSpeed = 1f;
@@ -40,6 +42,50 @@ namespace BRATANDRONIKLIB
         private Coroutine playing;
         private float height;
         private Vector3 footOffset;
+
+        internal IEnumerator PlayBattleAttackEffects(RObj unit, UiLoopVideo video, int frameOffset, Transform effects)
+        {
+            if (!worldSlashPrefab || !video.TryGetComponent<UiVideoAspect>(out var framing) ||
+                !(video.transform is RectTransform rect)) yield break;
+            var canvas = video.GetComponentInParent<Canvas>();
+            if (canvas == null) yield break;
+
+            GameObject firstEffect = null;
+            bool first = false, second = secondHitFrame < 0, third = thirdHitFrame < 0;
+            float deadline = Time.unscaledTime + video.GetAnimationDuration("attack") + 4f;
+            while (unit.main != null && unit.main.activeInHierarchy && video != null &&
+                   video.isActiveAndEnabled && Time.unscaledTime < deadline && !(first && second && third))
+            {
+                if (video.TryGetAnimationFrame("attack", out long frame))
+                {
+                    if (!first && frame >= firstHitFrame + frameOffset)
+                    {
+                        firstEffect = Spawn(firstHitUV, worldSlashAngle);
+                        first = true;
+                    }
+                    if (!second && frame >= secondHitFrame + frameOffset)
+                    {
+                        var effect = Spawn(secondHitUV, alternateSlashAngle);
+                        SyncSecondSlash(firstEffect, effect);
+                        second = true;
+                    }
+                    if (!third && frame >= thirdHitFrame + frameOffset)
+                    {
+                        Spawn(thirdHitUV, thirdSlashAngle);
+                        third = true;
+                    }
+                }
+                if (video.IsAnimationFinished("attack")) break;
+                yield return null;
+            }
+
+            GameObject Spawn(Vector2 uv, float angle)
+            {
+                if (!framing.TryGetWorldPoint(uv, out var position)) return null;
+                float worldHeight = rect.rect.height * Mathf.Abs(rect.lossyScale.y);
+                return SpawnWorldSlash(effects, canvas, position, angle, worldHeight);
+            }
+        }
 
         public void PlayPreview()
         {
@@ -159,31 +205,9 @@ namespace BRATANDRONIKLIB
             if (!framing.TryGetWorldPoint(uv,out var position)) return;
             if (worldSlashPrefab)
             {
-                var rotation = Quaternion.Euler(0f, 0f, angle);
-                if (battleCamera) rotation = battleCamera.transform.rotation * rotation;
-                var effect = Instantiate(worldSlashPrefab, position, rotation, preview.transform);
-                effect.transform.localScale *= height * effectHeight * worldSlashScale;
-
-                var canvas = preview.GetComponent<Canvas>();
-                foreach (var renderer in effect.GetComponentsInChildren<ParticleSystemRenderer>())
-                {
-                    renderer.sortingLayerID = canvas.sortingLayerID;
-                    renderer.sortingOrder += canvas.sortingOrder + 1;
-                }
-                foreach (var particles in effect.GetComponentsInChildren<ParticleSystem>())
-                {
-                    var settings = particles.main;
-                    settings.useUnscaledTime = true;
-                }
-                if (hit == Hit.Second && (secondHitPlaybackSpeed > 1f || secondSlashSpeedOverride > 0f))
-                {
-                    SpeedUpSlash(firstSlash, secondHitPlaybackSpeed);
-                    SpeedUpSlash(effect, secondSlashSpeedOverride > 0f ? secondSlashSpeedOverride : secondHitPlaybackSpeed);
-                }
-                else if (hit == Hit.First && secondHitFrame >= 0)
-                {
-                    firstSlash = effect;
-                }
+                var effect = SpawnWorldSlash(preview.transform, preview.GetComponent<Canvas>(), position, angle, height);
+                if (hit == Hit.Second) SyncSecondSlash(firstSlash, effect);
+                else if (hit == Hit.First && secondHitFrame >= 0) firstSlash = effect;
                 return;
             }
 
@@ -192,6 +216,34 @@ namespace BRATANDRONIKLIB
             slash.transform.position=position;
             slash.raycastTarget=false;
             slash.Begin(hit == Hit.Second);
+        }
+
+        private GameObject SpawnWorldSlash(Transform parent, Canvas canvas, Vector3 position, float angle, float worldHeight)
+        {
+            var rotation = Quaternion.AngleAxis(angle, Vector3.forward) * Quaternion.AngleAxis(worldSlashPitch, Vector3.right);
+            if (battleCamera) rotation = battleCamera.transform.rotation * rotation;
+            if (preserveWorldSlashPrefabRotation) rotation *= worldSlashPrefab.transform.localRotation;
+            var effect = Instantiate(worldSlashPrefab, position, rotation, parent);
+            effect.transform.localScale *= worldHeight * effectHeight * worldSlashScale;
+
+            foreach (var renderer in effect.GetComponentsInChildren<ParticleSystemRenderer>())
+            {
+                renderer.sortingLayerID = canvas.sortingLayerID;
+                renderer.sortingOrder += canvas.sortingOrder + 1;
+            }
+            foreach (var particles in effect.GetComponentsInChildren<ParticleSystem>())
+            {
+                var settings = particles.main;
+                settings.useUnscaledTime = true;
+            }
+            return effect;
+        }
+
+        private void SyncSecondSlash(GameObject first, GameObject second)
+        {
+            if (secondHitPlaybackSpeed <= 1f && secondSlashSpeedOverride <= 0f) return;
+            SpeedUpSlash(first, secondHitPlaybackSpeed);
+            SpeedUpSlash(second, secondSlashSpeedOverride > 0f ? secondSlashSpeedOverride : secondHitPlaybackSpeed);
         }
 
         private static void SpeedUpSlash(GameObject effect, float speed)

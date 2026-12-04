@@ -87118,6 +87118,7 @@ GameObject:
   - component: {fileID: 214550087}
   - component: {fileID: 214550088}
   - component: {fileID: 214550089}
+  - component: {fileID: 214550090}
   m_Layer: 5
   m_Name: BATTLE
   m_TagString: Untagged
@@ -87305,6 +87306,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: Minimus::PlayMusic
   musicName: 
   music: {fileID: 8300000, guid: 6b8ce50076209d64694a21b650dc1d32, type: 3}
+--- !u!114 &214550090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 214550081}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08d2ce11c9fb1364d82f3703a94e0233, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BRATANDRONIKLIB.BRATBattleBasicAttackEffects
+  battleActors: {fileID: 43607658}
+  cues:
+  - unitId: hero_thief
+    profile: {fileID: 382964823}
+    frameOffset: 0
+  - unitId: hero_warrior
+    profile: {fileID: 1758931963}
+    frameOffset: 0
+  - unitId: zombie1
+    profile: {fileID: 226943510}
+    frameOffset: 0
+  - unitId: zombie3
+    profile: {fileID: 226943510}
+    frameOffset: 1
 --- !u!1 &214688911
 GameObject:
   m_ObjectHideFlags: 0
@@ -91395,7 +91422,9 @@ MonoBehaviour:
   actorPrefab: {fileID: 2099143772029954046, guid: 9b4f05af90d04804ca0f55b8476bc0da, type: 3}
   slashPrefab: {fileID: 6549929315520531358, guid: f47d01fe893a8164199625573c30fef7, type: 3}
   worldSlashPrefab: {fileID: 6593158271613561898, guid: 4b5036a9a6ab4d64e98cfb5d4d02258c, type: 3}
+  preserveWorldSlashPrefabRotation: 0
   worldSlashScale: 1.14
+  worldSlashPitch: 0
   worldSlashAngle: 0
   alternateSlashAngle: 0
   secondHitPlaybackSpeed: 1
@@ -153425,7 +153454,9 @@ MonoBehaviour:
   actorPrefab: {fileID: 2099143772029954046, guid: 9fe9b2eb2dcfd444898647a2e48f021a, type: 3}
   slashPrefab: {fileID: 7573889231724407713, guid: 0b6880fdfa8db884fbec093c4ca57a5b, type: 3}
   worldSlashPrefab: {fileID: 7105343008513360010, guid: ab8637677540e7443bf12668a4272d5a, type: 3}
+  preserveWorldSlashPrefabRotation: 0
   worldSlashScale: 1.86
+  worldSlashPitch: 0
   worldSlashAngle: -24
   alternateSlashAngle: 21
   secondHitPlaybackSpeed: 1
@@ -697152,9 +697183,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BRATANDRONIKLIB.BRATViewTestAttack
   actorPrefab: {fileID: 2099143772029954046, guid: 5149373d539cdec49830ec09e7d57d94, type: 3}
   slashPrefab: {fileID: 4398742720633804491, guid: f9de0dea77944ba4fbc75dede69ab4e4, type: 3}
-  worldSlashPrefab: {fileID: 1243857410154907994, guid: 13ac5f2382dbb3040bd3360cbdbf8d93, type: 3}
-  worldSlashScale: 0.44
-  worldSlashAngle: 0
+  worldSlashPrefab: {fileID: 5942177893964023165, guid: 438c0b7b02dcafa4996592b62d22671f, type: 3}
+  preserveWorldSlashPrefabRotation: 0
+  worldSlashScale: 0.075
+  worldSlashPitch: 180
+  worldSlashAngle: 20
   alternateSlashAngle: 0
   secondHitPlaybackSpeed: 1
   secondSlashSpeedOverride: 0
@@ -697162,9 +697195,9 @@ MonoBehaviour:
   slot: {fileID: 1246642995}
   battleCamera: {fileID: 519420031}
   temporaryEnemy: 0
-  firstHitFrame: 33
+  firstHitFrame: 28
   secondHitFrame: -1
-  firstHitUV: {x: 0.54, y: 0.585}
+  firstHitUV: {x: 0.54, y: 0.5}
   secondHitUV: {x: 0.19, y: 0.63}
   thirdHitFrame: -1
   thirdHitUV: {x: 0, y: 0}
