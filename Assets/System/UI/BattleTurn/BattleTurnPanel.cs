@@ -1,15 +1,18 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 public sealed class BattleTurnPanel : MonoBehaviour
 {
     [SerializeField] private GameObject panel;
     [SerializeField] private ObjHolder holder;
     [SerializeField] private Transform stageRoot;
+    [SerializeField] private Button skipTurnButton;
     private UIfiller[] fillers;
     private CanvasGroup input;
     private IReadOnlyList<GameObject> stageParty;
     private RObj current;
+    private RObj inspectedAlly;
     public RObj CurrentAlly => current;
 
     private void Awake()
@@ -47,7 +50,29 @@ public sealed class BattleTurnPanel : MonoBehaviour
         return null;
     }
 
-    public void SetStageParty(IReadOnlyList<GameObject> party) => stageParty = party;
+    public void SetStageParty(IReadOnlyList<GameObject> party)
+    {
+        stageParty = party;
+        inspectedAlly = null;
+    }
+
+    internal bool CanInspectAlly(RObj ally) => isActiveAndEnabled && ConfigLoader.parseEnded &&
+        MainStates.instance?.inBattle == false && IsLivingStageAlly(ally);
+
+    internal void InspectAlly(RObj ally)
+    {
+        if (!CanInspectAlly(ally)) return;
+        inspectedAlly = ally;
+        Refresh();
+    }
+
+    public void SkipCurrentTurn()
+    {
+        var ally = FindCurrentAlly(out bool acceptsInput);
+        if (!acceptsInput || ally == null) return;
+        MainStates.instance.awaitUnits[ally.RID] = 0;
+        Refresh();
+    }
 
     private RObj FindFirstLivingAlly()
     {
@@ -67,9 +92,17 @@ public sealed class BattleTurnPanel : MonoBehaviour
         if (input == null && !panel.TryGetComponent(out input)) input = panel.AddComponent<CanvasGroup>();
         var ally = FindCurrentAlly(out bool acceptsInput);
         current = ally;
+        bool fighting = MainStates.instance?.inBattle == true;
+        if (skipTurnButton != null)
+        {
+            if (skipTurnButton.gameObject.activeSelf != fighting)
+                skipTurnButton.gameObject.SetActive(fighting);
+            if (skipTurnButton.interactable != acceptsInput)
+                skipTurnButton.interactable = acceptsInput;
+        }
         // Keep the last ally's details during handoff or an enemy turn, in read-only mode.
-        var displayed = ally;
-        if (displayed == null && MainStates.instance?.inBattle == true && IsLivingStageAlly(holder.obj))
+        var displayed = fighting ? ally : IsLivingStageAlly(inspectedAlly) ? inspectedAlly : null;
+        if (displayed == null && fighting && IsLivingStageAlly(holder.obj))
             displayed = holder.obj;
         displayed ??= FindFirstLivingAlly();
         if (input != null && input.interactable != acceptsInput) input.interactable = acceptsInput;
@@ -88,6 +121,7 @@ public sealed class BattleTurnPanel : MonoBehaviour
     private void OnDisable()
     {
         current = null;
+        inspectedAlly = null;
         if (holder != null) holder.obj = null;
         if (panel != null) panel.SetActive(false);
     }

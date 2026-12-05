@@ -1379,6 +1379,7 @@ public class MainCycleDark : MonoBehaviour
 
     [SerializeField, Min(0f)] private float battleInteractionDistance = 2f;
     private Transform battleExitMarker;
+    private static readonly Color BattleDistanceWarningBorderColor = new Color(.65f, .47f, .24f, .9f);
     private CanvasGroup battleDistanceWarning;
     private Coroutine battleDistanceWarningRoutine;
     private readonly List<CanvasGroup> battleWorldInteractionGroups = new();
@@ -1471,7 +1472,7 @@ public class MainCycleDark : MonoBehaviour
         if (battleDistanceWarning == null)
         {
             var panel = new GameObject("Interaction Distance Warning", typeof(RectTransform),
-                typeof(CanvasGroup), typeof(Image), typeof(Outline));
+                typeof(CanvasGroup), typeof(Image));
             var rect = (RectTransform)panel.transform;
             rect.SetParent(battleUI.transform, false);
             rect.anchorMin = new Vector2(.19f, .78f);
@@ -1482,9 +1483,10 @@ public class MainCycleDark : MonoBehaviour
             var background = panel.GetComponent<Image>();
             background.color = new Color(.075f, .052f, .037f, .96f);
             background.raycastTarget = false;
-            var border = panel.GetComponent<Outline>();
-            border.effectColor = new Color(.65f, .47f, .24f, .9f);
-            border.effectDistance = new Vector2(1f, -1f);
+            AddWarningBorderEdge(rect, "Top", Vector2.up, Vector2.one, new Vector2(-1f, 0f), Vector2.one);
+            AddWarningBorderEdge(rect, "Bottom", Vector2.zero, Vector2.right, -Vector2.one, Vector2.right);
+            AddWarningBorderEdge(rect, "Left", Vector2.zero, Vector2.up, Vector2.left, Vector2.zero);
+            AddWarningBorderEdge(rect, "Right", Vector2.right, Vector2.one, Vector2.zero, Vector2.right);
             battleDistanceWarning = panel.GetComponent<CanvasGroup>();
             battleDistanceWarning.interactable = battleDistanceWarning.blocksRaycasts = false;
 
@@ -1511,6 +1513,22 @@ public class MainCycleDark : MonoBehaviour
         battleDistanceWarningRoutine = StartCoroutine(FadeBattleDistanceWarning());
     }
 
+    private static void AddWarningBorderEdge(RectTransform parent, string edgeName,
+        Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+    {
+        var edge = new GameObject(edgeName, typeof(RectTransform), typeof(Image));
+        edge.layer = parent.gameObject.layer;
+        var rect = (RectTransform)edge.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.offsetMin = offsetMin;
+        rect.offsetMax = offsetMax;
+        var image = edge.GetComponent<Image>();
+        image.color = BattleDistanceWarningBorderColor;
+        image.raycastTarget = false;
+    }
+
     private IEnumerator FadeBattleDistanceWarning()
     {
         yield return new WaitForSecondsRealtime(2f);
@@ -1520,6 +1538,7 @@ public class MainCycleDark : MonoBehaviour
             battleDistanceWarning.alpha = 1f - elapsed / duration;
             yield return null;
         }
+        battleDistanceWarning.alpha = 0f;
         battleDistanceWarning.gameObject.SetActive(false);
         battleDistanceWarningRoutine = null;
     }
@@ -1983,6 +2002,7 @@ public class MainCycleDark : MonoBehaviour
 
         int index = 0;
         int columns = positions.childCount;
+        var turnPanel = battleUI?.GetComponent<BattleTurnPanel>();
         foreach (var hero in state.mainPlayer.inventory)
         {
             if (hero == null || hero.it != ItemType.monster || hero.dbObj == null) continue;
@@ -2014,6 +2034,7 @@ public class MainCycleDark : MonoBehaviour
             copy.AddViz("dmg_track");
             copy.AddViz("death");
             PrepareStageCombat(copy);
+            if (turnPanel != null) BattleEnemyClick.Attach(copy, turnPanel);
             battleMovingHeroes.Add(new BattleHeroMovement
             {
                 Hero = copy, InventoryHero = hero, Video = video, HasWalk = video != null && video.HasAnimation("walk"),
@@ -2031,7 +2052,7 @@ public class MainCycleDark : MonoBehaviour
             }
         }
 
-        battleUI?.GetComponent<BattleTurnPanel>()?.SetStageParty(battleInventoryHeroes);
+        turnPanel?.SetStageParty(battleInventoryHeroes);
         BindBattleHeroBars();
 
         // Keep the position markers, but hide their placeholder portraits.

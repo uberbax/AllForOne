@@ -7,10 +7,11 @@ public sealed class BattleEnemyClick : MonoBehaviour, IPointerClickHandler, ICan
 {
     private readonly List<RaycastResult> hits = new List<RaycastResult>();
     private RObj unit;
+    private BattleTurnPanel partyPanel;
     private Transform head;
     private Transform legs;
 
-    public static void Attach(RObj target)
+    public static void Attach(RObj target, BattleTurnPanel partyPanel = null)
     {
         var image = target.visMain.GetComponent<RawImage>();
         if (image == null) return;
@@ -22,16 +23,22 @@ public sealed class BattleEnemyClick : MonoBehaviour, IPointerClickHandler, ICan
             canvas.gameObject.AddComponent<GraphicRaycaster>();
         var click = image.GetComponent<BattleEnemyClick>() ?? image.gameObject.AddComponent<BattleEnemyClick>();
         click.unit = target;
+        click.partyPanel = partyPanel;
         click.head = image.transform.Find("head");
         click.legs = image.transform.Find("legs");
     }
 
-    private bool CanSelect() => isActiveAndEnabled && unit?.main != null && unit.main.activeInHierarchy &&
-        unit.tags.Contains("enemy") && unit.GetPar("health") > 0;
+    private bool CanSelect()
+    {
+        if (!isActiveAndEnabled) return false;
+        if (partyPanel != null) return partyPanel.CanInspectAlly(unit);
+        return MainStates.instance?.inBattle == true && unit?.main != null && unit.main.activeInHierarchy &&
+            unit.tags.Contains("enemy") && unit.GetPar("health") > 0;
+    }
 
     public bool IsRaycastLocationValid(Vector2 screenPoint, Camera eventCamera)
     {
-        if (MainStates.instance?.inBattle != true || !CanSelect()) return false;
+        if (!CanSelect()) return false;
         if (head == null || legs == null) return true;
         float distance = DistanceToBodySquared(screenPoint, eventCamera, out float height);
         float radius = Mathf.Max(12f, height * .26f);
@@ -54,8 +61,7 @@ public sealed class BattleEnemyClick : MonoBehaviour, IPointerClickHandler, ICan
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        var state = MainStates.instance;
-        if (eventData.button != PointerEventData.InputButton.Left || state?.inBattle != true || !CanSelect()) return;
+        if (eventData.button != PointerEventData.InputButton.Left || !CanSelect()) return;
 
         // When two bodies overlap on screen, favor the one nearest the pointer over canvas sort order.
         var selected = this;
@@ -74,6 +80,7 @@ public sealed class BattleEnemyClick : MonoBehaviour, IPointerClickHandler, ICan
             }
             hits.Clear();
         }
-        state.lastTargetSelected = selected.unit;
+        if (selected.partyPanel != null) selected.partyPanel.InspectAlly(selected.unit);
+        else MainStates.instance.lastTargetSelected = selected.unit;
     }
 }
