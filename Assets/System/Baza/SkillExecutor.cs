@@ -12,6 +12,7 @@ public class SkillExecutor : MonoBehaviour
 {
     public static SkillExecutor instance;
     public static event Action<RObj, UiLoopVideo> BasicAttackVideoStarted;
+    public static event Action<RObj, RObj, int> AssassinUltimateHit;
     [SerializeField] private GameObject mageUltimateLaser;
     internal const string StageSummonSkill = "summon_zombie1";
     // charVideo_cult_boss's attack forms the chain wheel around frame 24 at 24 fps.
@@ -709,7 +710,9 @@ public class SkillExecutor : MonoBehaviour
                 {
                     if (!IsUltimateParticipantActive(target)) continue;
                     if (mage) MainStates.instance.DealDamage(target, skill, hitCount, MageLaserHitInterval);
-                    else if (assassin) MainStates.instance.DealDamage(target, skill, hitCount, AssassinHitInterval);
+                    else if (assassin)
+                        MainStates.instance.DealDamage(target, skill, hitCount, AssassinHitInterval,
+                            (victim, index) => AssassinUltimateHit?.Invoke(caster, victim, index));
                     else MainStates.instance.DealDamage(target, skill);
                 }
             }

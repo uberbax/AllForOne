@@ -18,11 +18,16 @@ namespace BRATANDRONIKLIB
         [SerializeField] private Cue[] cues;
         private readonly List<GameObject> effects = new List<GameObject>();
 
-        private void OnEnable() => SkillExecutor.BasicAttackVideoStarted += OnBasicAttackVideoStarted;
+        private void OnEnable()
+        {
+            SkillExecutor.BasicAttackVideoStarted += OnBasicAttackVideoStarted;
+            SkillExecutor.AssassinUltimateHit += OnAssassinUltimateHit;
+        }
 
         private void OnDisable()
         {
             SkillExecutor.BasicAttackVideoStarted -= OnBasicAttackVideoStarted;
+            SkillExecutor.AssassinUltimateHit -= OnAssassinUltimateHit;
             StopAllCoroutines();
             foreach (var root in effects)
             {
@@ -46,12 +51,38 @@ namespace BRATANDRONIKLIB
             }
         }
 
+        private void OnAssassinUltimateHit(RObj attacker, RObj target, int index)
+        {
+            if (battleActors == null || attacker.main == null || !attacker.main.transform.IsChildOf(battleActors) ||
+                target.main == null) return;
+
+            foreach (var cue in cues)
+            {
+                if (cue.unitId != attacker.dbID || cue.profile == null) continue;
+                var root = CreateEffectRoot("Assassin Ultimate FX");
+                cue.profile.SpawnBattleImpact(attacker, target, index, root.transform);
+                StartCoroutine(Release(root));
+                break;
+            }
+        }
+
         private IEnumerator Play(RObj unit, UiLoopVideo video, Cue cue)
         {
-            var root = new GameObject("Basic Attack FX - " + unit.dbID);
+            var root = CreateEffectRoot("Basic Attack FX - " + unit.dbID);
+            yield return cue.profile.PlayBattleAttackEffects(unit, video, cue.frameOffset, root.transform);
+            yield return Release(root);
+        }
+
+        private GameObject CreateEffectRoot(string name)
+        {
+            var root = new GameObject(name);
             root.transform.SetParent(battleActors, true);
             effects.Add(root);
-            yield return cue.profile.PlayBattleAttackEffects(unit, video, cue.frameOffset, root.transform);
+            return root;
+        }
+
+        private IEnumerator Release(GameObject root)
+        {
             yield return new WaitForSecondsRealtime(2.5f);
             effects.Remove(root);
             if (root != null) Destroy(root);

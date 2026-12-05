@@ -2815,6 +2815,8 @@ public class ConfigLoader : MonoBehaviour
             hits = $"Total damage is split across {count} hits.";
         else if (isAreaSweep)
             hits = $"Hits enemies in range up to {count} times. Listed damage is per hit.";
+        else if (skill.dbObj.ID == "basic_melee_double")
+            hits = $"{count} hits per target.";
         else
             hits = $"Fires {count} projectiles per target.";
 

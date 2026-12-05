@@ -3152,7 +3152,7 @@ public class MainStates : MonoBehaviour
     
     public void DealDamage(RObj a, RObj skl) => DealDamage(a, skl, 1, 0f);
 
-    internal void DealDamage(RObj a, RObj skl, int hits, float hitInterval)
+    internal void DealDamage(RObj a, RObj skl, int hits, float hitInterval, Action<RObj, int> onHit = null)
     {
         //when two chests collide ?
         if (skl.owner == null) return;
@@ -3361,7 +3361,7 @@ public class MainStates : MonoBehaviour
             if (tg > 0)
             {
                 var hh = a.timedBuffs.Find(x => x.dbObj.pars.ContainsKey("guard"));
-                DealDamage(hh.owner, skl, hits, hitInterval);
+                DealDamage(hh.owner, skl, hits, hitInterval, onHit);
                 return;
             }
             
@@ -3485,7 +3485,7 @@ public class MainStates : MonoBehaviour
         
         bool splitDamage = hits > 1 && atk > 0;
         if (splitDamage)
-            StartCoroutine(ApplyDamageHits(a, skl.owner, (int)atk, hits, hitInterval, wasCrit, damageDirection));
+            StartCoroutine(ApplyDamageHits(a, skl.owner, (int)atk, hits, hitInterval, wasCrit, damageDirection, onHit));
         else
         {
             if (wasCrit) a.SetPar("was_crit", 1);
@@ -3592,7 +3592,7 @@ public class MainStates : MonoBehaviour
     }
 
     private IEnumerator ApplyDamageHits(RObj target, RObj source, int total, int hits, float interval,
-        bool wasCrit, Vector3 direction)
+        bool wasCrit, Vector3 direction, Action<RObj, int> onHit)
     {
         using var action = UnitActionTracker.Begin(source);
         int perHit = total / hits;
@@ -3610,6 +3610,7 @@ public class MainStates : MonoBehaviour
 
             int amount = perHit + (i < remainder ? 1 : 0);
             if (amount == 0) continue;
+            onHit?.Invoke(target, i);
             using var tracked = target.BeginDmgTrackChange(damageDirection: direction);
             if (wasCrit) target.SetPar("was_crit", 1);
             target.ChangePar("registered_damage", amount);

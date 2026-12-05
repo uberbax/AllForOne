@@ -87,6 +87,32 @@ namespace BRATANDRONIKLIB
             }
         }
 
+        internal void SpawnBattleImpact(RObj attacker, RObj target, int index, Transform effects)
+        {
+            if (worldSlashPrefab == null || attacker.visMain == null ||
+                !(attacker.visMain.transform is RectTransform rect) || target.visMain == null) return;
+
+            var canvas = target.visMain.GetComponentInParent<Canvas>();
+            var attackerCanvas = rect.GetComponentInParent<Canvas>();
+            if (attackerCanvas != null && (canvas == null || attackerCanvas.sortingOrder > canvas.sortingOrder))
+                canvas = attackerCanvas;
+            if (canvas == null) return;
+
+            var head = target.visMain.transform.Find("head");
+            var legs = target.visMain.transform.Find("legs");
+            var position = head != null && legs != null
+                ? Vector3.Lerp(legs.position, head.position, .55f)
+                : target.main.transform.position + Vector3.up;
+            float angle = (index % 3) switch
+            {
+                1 => alternateSlashAngle,
+                2 => thirdSlashAngle,
+                _ => worldSlashAngle
+            };
+            float worldHeight = rect.rect.height * Mathf.Abs(rect.lossyScale.y);
+            SpawnWorldSlash(effects, canvas, position, angle, worldHeight);
+        }
+
         public void PlayPreview()
         {
             if (playing != null || !isActiveAndEnabled || !slot || !actorPrefab || (!worldSlashPrefab && !slashPrefab)) return;
