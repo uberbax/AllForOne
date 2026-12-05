@@ -54,15 +54,15 @@ public sealed class BattleEnemyInfo : MonoBehaviour
             portrait.sprite = resources != null ? resources.GetAva(enemy.dbObj.ID) : null;
             portrait.enabled = portrait.sprite != null;
         }
-        health.SetText("{0} / {1}", enemy.GetPar("health"), enemy.GetPar("max_health"));
-        mana.SetText("{0} / {1}", enemy.GetPar("mana"), enemy.GetPar("max_mana"));
-        damage.SetText("{0}", enemy.GetPar("attack"));
+        health.SetText("{0:0} / {1:0}", enemy.GetPar("health"), enemy.GetPar("max_health"));
+        mana.SetText("{0:0} / {1:0}", enemy.GetPar("mana"), enemy.GetPar("max_mana"));
+        damage.SetText("{0:0}", enemy.GetPar("attack"));
         float defense = enemy.GetPar("def");
-        armor.SetText("{0}%", Mathf.Round(100f * defense / Mathf.Max(1f, 100f + defense)));
-        dodge.SetText("{0}", enemy.GetPar("dodge"));
-        speed.SetText("{0}", enemy.GetPar("speed"));
+        armor.SetText("{0:0}%", 100f * defense / Mathf.Max(1f, 100f + defense));
+        dodge.SetText("{0:0}", enemy.GetPar("dodge"));
+        speed.SetText("{0:0}", enemy.GetPar("speed"));
         for (int i = 0; i < ResistKeys.Length; i++)
-            resistValues[i].SetText("{0}%", enemy.GetPar(ResistKeys[i]));
+            resistValues[i].SetText("{0:0}%", enemy.GetPar(ResistKeys[i]));
         for (int i = 0; i < Mathf.Max(skillList.childCount, enemy.actSkills.Count); i++)
         {
             var row = i < skillList.childCount ? skillList.GetChild(i) :

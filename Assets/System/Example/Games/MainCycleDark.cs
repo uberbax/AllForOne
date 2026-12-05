@@ -2517,6 +2517,9 @@ public class MainCycleDark : MonoBehaviour
     private readonly List<BattleHeroBar> battleHeroBars = new List<BattleHeroBar>();
     private readonly List<RectTransform> battleBarSlots = new List<RectTransform>();
     private Camera battleBarsCamera;
+    private RObj battleBarCaster;
+
+    public void SetBattleBarCaster(RObj caster) => battleBarCaster = caster;
 
     private sealed class BattleHeroBar
     {
@@ -2595,7 +2598,8 @@ public class MainCycleDark : MonoBehaviour
         foreach (var bar in battleHeroBars)
         {
             if (bar.Rect == null) continue;
-            bool visible = bar.Hero?.main != null && bar.Hero.main.activeInHierarchy;
+            bool visible = bar.Hero?.main != null && bar.Hero.main.activeInHierarchy &&
+                !ReferenceEquals(bar.Hero, battleBarCaster);
             if (bar.Rect.gameObject.activeSelf != visible) bar.Rect.gameObject.SetActive(visible);
             if (!visible) continue;
 

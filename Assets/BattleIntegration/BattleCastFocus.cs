@@ -45,6 +45,7 @@ public sealed class BattleCastFocus : MonoBehaviour
     private IDisposable activity;
     private Camera cameraInUse;
     private BattleTargetIndicators targetIndicators;
+    private MainCycleDark battle;
     private RObj caster;
     private XDanimator animator;
     private UiLoopVideo video;
@@ -59,6 +60,8 @@ public sealed class BattleCastFocus : MonoBehaviour
     {
         Unsubscribe();
         TryGetComponent(out targetIndicators);
+        var cycle = FindAnyObjectByType<MainCycleDark>();
+        battle = cycle != null && cycle.battleUI == gameObject ? cycle : null;
         EventManager.SUB("skill_casted", OnCast);
         EventManager.SUB("naprig_completed", OnNaprigCompleted);
     }
@@ -136,6 +139,7 @@ public sealed class BattleCastFocus : MonoBehaviour
         deadline = startedAt + Mathf.Max(15, animationLength + distance * .4f + 6, projectiles + 2);
         activity = UnitActionTracker.Begin(caster);
         active = true;
+        if (battle != null) battle.SetBattleBarCaster(caster);
         if (targetIndicators != null) targetIndicators.SetCastFocusActive(true);
     }
 
@@ -358,6 +362,7 @@ public sealed class BattleCastFocus : MonoBehaviour
             cameraInUse.orthographicSize = cameraSize;
             cameraInUse.fieldOfView = cameraFov;
         }
+        if (active && battle != null) battle.SetBattleBarCaster(null);
         active = false;
         if (targetIndicators != null) targetIndicators.SetCastFocusActive(false);
         foreach (var state in raisedCanvases)

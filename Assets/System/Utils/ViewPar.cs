@@ -16,6 +16,7 @@ public class ViewPar : MonoBehaviour
     public bool isMain = false;
     public List<string> doPars = new List<string>();
     public bool everyTurn = false;
+    public string numberFormat;
     private void OnEnable()
     {
         if (isMain)
@@ -63,13 +64,13 @@ public class ViewPar : MonoBehaviour
             
             if (parNm) parNm.text = ConfigLoader.Instance.GetMeLocale(ff[0]);
             if (parImg) parImg.sprite = ResourceHolder.instance.pars[ff[0]];
-            parText.text = mon.GetPar(ff[0]) + "/" + mon.GetPar(ff[1]);
+            parText.text = mon.GetPar(ff[0]).ToString(numberFormat) + "/" + mon.GetPar(ff[1]).ToString(numberFormat);
         }
         else if (parName.Length > 1)
         {
              if (parNm) parNm.text = ConfigLoader.Instance.GetMeLocale(parName);
              if (parImg) parImg.sprite = ResourceHolder.instance.pars[parName];
-             parText.text = mon.GetPar(parName).ToString();
+             parText.text = mon.GetPar(parName).ToString(numberFormat);
         }
 
     }

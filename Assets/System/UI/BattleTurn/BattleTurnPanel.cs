@@ -19,6 +19,8 @@ public sealed class BattleTurnPanel : MonoBehaviour
     {
         if (panel == null) return;
         fillers = panel.GetComponentsInChildren<UIfiller>(true);
+        foreach (var stat in panel.GetComponentsInChildren<ViewPar>(true))
+            stat.numberFormat = "0";
     }
     private void OnEnable() => Refresh();
     private void LateUpdate() => Refresh();
