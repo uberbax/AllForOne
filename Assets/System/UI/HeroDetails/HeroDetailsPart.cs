@@ -76,7 +76,10 @@ public sealed class HeroDetailsPart : MonoBehaviour
                 string id = HeroDetailsController.SkillId(hero, skillIndex);
                 int rank = milestone ? HeroDetailsController.SkillRank(milestoneLevel) : HeroDetailsController.UnlockedRank(level, skillIndex);
                 bool unlocked = milestone ? level >= milestoneLevel : rank > 0;
-                Text(title, HeroDetailsController.Pretty(id)); Text(value, milestone ? "Lv." + milestoneLevel : "SKILL " + (index + 1));
+                var config = ConfigLoader.Instance;
+                string skillName = config != null && config.doctLoc.ContainsKey(id) ? config.GetMeLocale(id) : null;
+                Text(title, string.IsNullOrWhiteSpace(skillName) ? HeroDetailsController.Pretty(id) : skillName);
+                Text(value, milestone ? "Lv." + milestoneLevel : "SKILL " + (index + 1));
                 Text(detail, string.IsNullOrEmpty(id) ? "Not configured" : milestone ? (unlocked ? "UNLOCKED" : "LOCKED") + "  /  RANK " + rank : rank > 0 ? "RANK " + rank : "UNLOCK Lv." + ((index + 1) * 10));
                 Icon(SkillIcon(resources, id, hero.dbID));
                 if (background != null) background.color = unlocked ? new Color(.12f,.39f,.67f) : new Color(.055f,.075f,.11f);

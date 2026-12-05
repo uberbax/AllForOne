@@ -9,6 +9,7 @@ public class UnoAll : MonoBehaviour
     public string pref = "";
     public string param = "";
     public string param2 = "";
+    public string NumberFormat { get; set; }
     
     public bool isStat;
     public bool isPar;

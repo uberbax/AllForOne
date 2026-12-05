@@ -524,13 +524,13 @@ public class ResourceHolder : MonoBehaviour
             }
             else if (a.param2 != "")
             {
-                txt.text = a.pref + r.GetPar(a.param) + "/" + r.GetPar(a.param2);
+                txt.text = a.pref + r.GetPar(a.param).ToString(a.NumberFormat) + "/" + r.GetPar(a.param2).ToString(a.NumberFormat);
             }
             else
             {
                 var e = r.GetPar(a.param) + a.addVal;
                 if (!a.ignoreOnce && e == 1 && a.param == "amount") txt.text = "";
-                else txt.text = a.pref + e.ToString();
+                else txt.text = a.pref + e.ToString(a.NumberFormat);
 
                 if (a.hideEmpty) a.GetComponent<CanvasGroup>().alpha = e != 0 ? 1 : 0;
                 if (a.hideEmptyAndBelow) a.GetComponent<CanvasGroup>().alpha = e > 0 ? 1 : 0;

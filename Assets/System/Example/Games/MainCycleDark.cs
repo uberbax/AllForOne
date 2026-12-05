@@ -657,6 +657,15 @@ public class MainCycleDark : MonoBehaviour
             battleMinimapMarkerOffset = battleMinimapStart.InverseTransformPoint(battleMinimapMarker.position);
         inventoryWindow = managment != null ? managment.transform.Find("INVENTORY") : null;
         inventoryEquipment = inventoryWindow != null ? inventoryWindow.Find("Window/Char")?.GetComponent<UIfiller>() : null;
+        if (inventoryWindow != null)
+            foreach (var stat in inventoryWindow.GetComponentsInChildren<ViewPar>(true))
+                stat.numberFormat = "0";
+
+        var roster = managment != null ? managment.transform.Find("HERO_PANNEL/ScrollbarHeroes/Sliding Area/herolist") : null;
+        if (roster != null)
+            foreach (var stat in roster.GetComponentsInChildren<UnoAll>(true))
+                if (stat.param == "attack" || stat.param == "max_health")
+                    stat.NumberFormat = "0";
         RegisterBattleWorldButtons(heroes);
         foreach (var background in battleBgs) RegisterBattleWorldButtons(background);
         if (battleLootChest != null) battleLootChest.gameObject.SetActive(false);
