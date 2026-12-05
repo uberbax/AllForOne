@@ -1378,6 +1378,8 @@ public class MainCycleDark : MonoBehaviour
     }
 
     [SerializeField, Min(0f)] private float battleInteractionDistance = 2f;
+    [SerializeField] private Button battleAmuletPickup;
+    private const string BattleAmuletItemId = "cracked_ruby_heart_amulet";
     private Transform battleExitMarker;
     private static readonly Color BattleDistanceWarningBorderColor = new Color(.65f, .47f, .24f, .9f);
     private CanvasGroup battleDistanceWarning;
@@ -1431,8 +1433,26 @@ public class MainCycleDark : MonoBehaviour
                 return;
             }
             HideBattleDistanceWarning();
+            if (button == battleAmuletPickup && !TryCollectBattleAmulet()) return;
             action.Invoke();
         });
+    }
+
+    private bool TryCollectBattleAmulet()
+    {
+        var state = battleLootState;
+        if (state?.mainPlayer == null || !battleAmuletPickup.isActiveAndEnabled) return false;
+        if (DatabaseAll.instance == null || !DatabaseAll.instance.items.ContainsKey(BattleAmuletItemId))
+        {
+            Debug.LogError($"Missing item definition for {BattleAmuletItemId}.", this);
+            return false;
+        }
+
+        var amulet = DatabaseAll.instance.CreateItem(BattleAmuletItemId, 1);
+        pendingBattleLoot.Add(amulet);
+        state.AddItem(state.mainPlayer, amulet);
+        state.Save();
+        return true;
     }
 
     private float GetBattleBacktrackDelta()
