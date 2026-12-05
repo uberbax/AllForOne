@@ -19,10 +19,10 @@ public sealed class HeroDetailsPart : MonoBehaviour
     private static readonly Dictionary<string, Sprite> skillIcons = new Dictionary<string, Sprite>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetIcons() { skillIcons.Clear(); }
-    private static Sprite SkillIcon(ResourceHolder resources, string id)
+    private static Sprite SkillIcon(ResourceHolder resources, string id, string heroId)
     {
         if (string.IsNullOrEmpty(id)) return null;
-        if (resources != null && resources.skills.TryGetValue(id, out var configured) && configured != null) return configured;
+        if (resources != null && resources.TryGetSkillIcon(id, out var configured, heroId) && configured != null) return configured;
         if (!skillIcons.TryGetValue(id, out var sprite))
         { sprite = Resources.Load<Sprite>("HeroSkillIcons/" + id); skillIcons[id] = sprite; }
         return sprite;
@@ -78,7 +78,7 @@ public sealed class HeroDetailsPart : MonoBehaviour
                 bool unlocked = milestone ? level >= milestoneLevel : rank > 0;
                 Text(title, HeroDetailsController.Pretty(id)); Text(value, milestone ? "Lv." + milestoneLevel : "SKILL " + (index + 1));
                 Text(detail, string.IsNullOrEmpty(id) ? "Not configured" : milestone ? (unlocked ? "UNLOCKED" : "LOCKED") + "  /  RANK " + rank : rank > 0 ? "RANK " + rank : "UNLOCK Lv." + ((index + 1) * 10));
-                Icon(SkillIcon(resources, id));
+                Icon(SkillIcon(resources, id, hero.dbID));
                 if (background != null) background.color = unlocked ? new Color(.12f,.39f,.67f) : new Color(.055f,.075f,.11f);
                 if (title != null) title.color = unlocked ? Color.white : new Color(.61f,.68f,.77f);
                 break;

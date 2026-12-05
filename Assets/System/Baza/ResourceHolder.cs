@@ -172,6 +172,15 @@ public class ResourceHolder : MonoBehaviour
         return null;
     }
     
+    public bool TryGetSkillIcon(string skillId, out Sprite icon, string heroId = null)
+    {
+        // Shared skills can carry a hero-specific icon under heroId/skillId.
+        if (!string.IsNullOrEmpty(heroId) &&
+            skills.TryGetValue(heroId + "/" + skillId, out icon) && icon != null)
+            return true;
+        return skills.TryGetValue(skillId, out icon);
+    }
+
     public Sprite GetIcon(RObj r, bool shard = false)
     {
         if (r.dynamic != null)
@@ -198,7 +207,7 @@ public class ResourceHolder : MonoBehaviour
         }
         else if (r.it == ItemType.projectile)
         {
-            return skills[ww];
+            return TryGetSkillIcon(ww, out var icon, r.owner?.dbID) ? icon : skills[ww];
         }
         else if (r.it == ItemType.building)
         {
