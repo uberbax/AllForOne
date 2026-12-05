@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -71,6 +71,12 @@ public sealed class BattleEnemyInfo : MonoBehaviour
             if (row.gameObject.activeSelf != used) row.gameObject.SetActive(used);
             if (!used) continue;
             var skill = enemy.actSkills[i];
+            if (!row.TryGetComponent<BattleEnemySkillTooltip>(out var tooltip))
+            {
+                tooltip = row.gameObject.AddComponent<BattleEnemySkillTooltip>();
+                row.GetComponent<Image>().raycastTarget = true;
+            }
+            tooltip.Bind(skill);
             row.Find("level").GetComponent<TMP_Text>().SetText("Lv.{0}", Mathf.Max(1f, skill.GetPar("level")));
             string id = skill.dbObj.ID;
             if (row.name == id) continue;

@@ -2748,6 +2748,7 @@ public class ConfigLoader : MonoBehaviour
     private string locale = "EN";
 
     private List<UnoLoc> _locs = new List<UnoLoc>();
+    private readonly Dictionary<string, string> generatedSkillDescriptions = new Dictionary<string, string>();
     public string GetMeLocale(string phrase, UnoLoc ul = null, RObj rr = null )
     {
         phrase = phrase.ToLower();
@@ -2767,8 +2768,13 @@ public class ConfigLoader : MonoBehaviour
 
             if (cc == null && rr != null && rr.it == ItemType.projectile && autogenerateSkillDescr)
             {
-                var ee = GenerateSkillDescr(phrase, rr);
-                return ee;
+                bool isDescription = phrase == rr.dbObj.ID + "_descr";
+                if (!generatedSkillDescriptions.TryGetValue(phrase, out var description))
+                {
+                    description = GenerateSkillDescr(rr, isDescription);
+                    generatedSkillDescriptions[phrase] = description;
+                }
+                return isDescription ? AddSkillHitDescription(description, rr) : description;
             }
             
             if (cc == null) return "no_descr: " + phrase;
@@ -2799,7 +2805,54 @@ public class ConfigLoader : MonoBehaviour
         return doctLoc[phrase].JAP;
     }
 
-    private string GenerateSkillDescr(string gg, RObj rr)
+    private static string AddSkillHitDescription(string description, RObj skill)
+    {
+        var (count, splitsDamage, isAreaSweep) = SkillExecutor.GetSkillHitPattern(skill);
+        if (count <= 1) return description;
+
+        string hits;
+        if (splitsDamage)
+            hits = $"Total damage is split across {count} hits.";
+        else if (isAreaSweep)
+            hits = $"Hits enemies in range up to {count} times. Listed damage is per hit.";
+        else
+            hits = $"Fires {count} projectiles per target.";
+
+        string text = description.TrimEnd(' ', ',', '.');
+        return text.Length == 0 ? hits : text + ". " + hits;
+    }
+
+    private string DescribeSkillSummon(Obj skill)
+    {
+        if (skill.extraPars.Count == 0) return "";
+        if (skill.ID == SkillExecutor.StageSummonSkill)
+            return $"Summons {GetSummonedUnitName(skill.extraPars[0].Key)}.";
+        if (skill.ID != "podkrep" && !skill.ID.Contains("summon")) return "";
+
+        var units = skill.extraPars
+            .Where(entry => entry.Value > 0 && DatabaseAll.instance.heroes.ContainsKey(entry.Key))
+            .Select(entry => entry.Value == 1
+                ? GetSummonedUnitName(entry.Key)
+                : $"{entry.Value} × {GetSummonedUnitName(entry.Key)}")
+            .ToArray();
+        return units.Length == 0 ? "" : "Summons " + string.Join(", ", units) + ".";
+    }
+
+    private string GetSummonedUnitName(string id)
+    {
+        if (doctLoc.ContainsKey(id))
+        {
+            string name = GetMeLocale(id);
+            if (!string.IsNullOrWhiteSpace(name) && name != id) return name;
+        }
+
+        var hero = heroes.Find(entry => entry.monsterName == id);
+        if (!string.IsNullOrWhiteSpace(hero?.realName)) return hero.realName;
+        if (!string.IsNullOrWhiteSpace(hero?.displayName)) return hero.displayName;
+        return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id.Replace('_', ' '));
+    }
+
+    private string GenerateSkillDescr(RObj rr, bool isDescription)
     {
         var dt = rr.GetPar("dmg_type");
         
@@ -2876,7 +2929,8 @@ public class ConfigLoader : MonoBehaviour
         var trg = rr.GetPar("target");
         var pas = rr.GetPar("passive");
 
-        string s = "";
+        string s = isDescription ? DescribeSkillSummon(rr.dbObj) : "";
+        if (s.Length > 0) s += " ";
         if (f0 > 0) s += "Deals " + f0 + " " + MainStates.reverseDmgTypes[dt] + " damage" + ", ";
         else if (f0 < 0) s += "Heals for " + -f0+ ", ";
 
@@ -3089,9 +3143,6 @@ public class ConfigLoader : MonoBehaviour
             if (rr.dbObj.buffsApplied[0].Value < 100) s += "Has a chance ";
             s += "apply " + rr.dbObj.buffsApplied[0].Key;
         }
-        
-        doctLoc[gg] = new FormatLocalization();
-        doctLoc[gg].EN = s;
         
         return s;
     }

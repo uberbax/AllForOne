@@ -13,7 +13,7 @@ public class SkillExecutor : MonoBehaviour
     public static SkillExecutor instance;
     public static event Action<RObj, UiLoopVideo> BasicAttackVideoStarted;
     [SerializeField] private GameObject mageUltimateLaser;
-    private const string StageSummonSkill = "summon_zombie1";
+    internal const string StageSummonSkill = "summon_zombie1";
     // charVideo_cult_boss's attack forms the chain wheel around frame 24 at 24 fps.
     private const float CultistChainImpactTime = 1f;
     internal const string CultistChainWheelSkill = "cultist_chain_wheel";
@@ -573,6 +573,17 @@ public class SkillExecutor : MonoBehaviour
     internal static bool IsDarkHeroUltimate(string id) =>
         id == AssassinUltimate || id == WarriorUltimate || id == "ult_mage";
 
+    internal static (int Count, bool SplitsDamage, bool IsAreaSweep) GetSkillHitPattern(RObj skill)
+    {
+        return skill.dbObj.ID switch
+        {
+            AssassinUltimate => (AssassinHits, true, false),
+            "ult_mage" => (MageLaserHits, true, false),
+            WarriorUltimate => (WarriorSpinHitFrames.Length, false, true),
+            _ => (string.IsNullOrEmpty(skill.dbObj.spawn) ? Mathf.Max(1, (int)skill.GetPar("proj_amount")) : 1, false, false)
+        };
+    }
+
     private static bool IsUltimateParticipantActive(RObj unit) =>
         unit?.main != null && unit.main.activeInHierarchy && unit.GetPar("health") > 0;
 
@@ -675,6 +686,7 @@ public class SkillExecutor : MonoBehaviour
         float impactTime = assassin ? AssassinFirstHitTime : Mathf.Max(0, skill.GetPar("ult_impact_ms")) / 1000f;
         float deadline = Time.unscaledTime + video.GetAnimationDuration("ult") + 5f;
         bool mage = skill.dbObj.ID == "ult_mage";
+        int hitCount = GetSkillHitPattern(skill).Count;
         bool castStarted = false;
         bool damageStarted = false;
         float damageAt = float.PositiveInfinity;
@@ -696,8 +708,8 @@ public class SkillExecutor : MonoBehaviour
                 foreach (var target in targets)
                 {
                     if (!IsUltimateParticipantActive(target)) continue;
-                    if (mage) MainStates.instance.DealDamage(target, skill, MageLaserHits, MageLaserHitInterval);
-                    else if (assassin) MainStates.instance.DealDamage(target, skill, AssassinHits, AssassinHitInterval);
+                    if (mage) MainStates.instance.DealDamage(target, skill, hitCount, MageLaserHitInterval);
+                    else if (assassin) MainStates.instance.DealDamage(target, skill, hitCount, AssassinHitInterval);
                     else MainStates.instance.DealDamage(target, skill);
                 }
             }
