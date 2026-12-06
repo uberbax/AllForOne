@@ -591,7 +591,7 @@ public class MainCycleDark : MonoBehaviour
         HideBattleAnnouncement();
         ResetBattleDefeat();
         HideBattleDistanceWarning();
-        ResetRavenDialogue();
+        ResetBattleApproachDialogue();
         ClearStagedCoffins();
         ClearBattleLootPouches();
         StopTrackingBattleLoot();
@@ -1007,8 +1007,16 @@ public class MainCycleDark : MonoBehaviour
     public float BattleTravelX { get; private set; }
     [SerializeField, Min(0f)] private float ravenScareDistance = .85f;
     private RavenNpc[] battleRavens = Array.Empty<RavenNpc>();
-    private CanvasGroup ravenDialogue;
-    private Coroutine ravenDialogueRoutine;
+    private const float BattleWarningX = 16f;
+    private const float BattleWarningLead = 1f;
+    private const string BattleWarningLine = "That's not gonna end well.";
+    private CanvasGroup battleApproachDialogue;
+    private TMP_Text battleApproachDialogueText;
+    private string ravenDialogueLine;
+    private bool battleWarningShown;
+    private bool BattleApproachDialogueVisible => battleApproachDialogue != null &&
+        battleApproachDialogue.gameObject.activeInHierarchy && battleApproachDialogue.alpha > 0f;
+    private Coroutine battleApproachDialogueRoutine;
     private bool ravenDialogueShown;
     [SerializeField] private AudioClip ravenTakeoffSound;
     private bool ravenTakeoffSoundPlayed;
@@ -1043,7 +1051,7 @@ public class MainCycleDark : MonoBehaviour
             RestoreBattleCamera();
             return;
         }
-        if ((ravenDialogue != null && ravenDialogue.gameObject.activeInHierarchy && ravenDialogue.alpha > 0f) ||
+        if (BattleApproachDialogueVisible ||
             BattleEncounterInProgress || battleDefeatPending ||
             (battleFinalePopup != null && battleFinalePopup.activeInHierarchy))
         {
@@ -1090,6 +1098,15 @@ public class MainCycleDark : MonoBehaviour
             if (crossedEncounter) delta = distance;
         }
 
+        float warningDistance = Mathf.Max(0f, BattleWarningX - BattleWarningLead - partyFront);
+        bool crossedWarning = direction > 0 && !battleWarningShown && battleApproachDialogueText != null &&
+            partyFront <= BattleWarningX && delta >= warningDistance;
+        if (crossedWarning)
+        {
+            delta = warningDistance;
+            crossedEncounter = false;
+        }
+
         if (!battleCameraMoved)
         {
             battleCameraHomeX = battleMovementCamera.transform.position.x;
@@ -1114,6 +1131,12 @@ public class MainCycleDark : MonoBehaviour
             foreach (var raven in battleRavens)
                 if (raven != null && raven.ScareIfNear(previousX, actor.position.x, ravenScareDistance, ravenTakeoffCallback))
                     ShowRavenDialogue();
+        }
+
+        if (crossedWarning && !BattleApproachDialogueVisible)
+        {
+            battleWarningShown = true;
+            ShowBattleApproachDialogue(BattleWarningLine);
         }
 
         if (crossedEncounter)
@@ -1253,36 +1276,44 @@ public class MainCycleDark : MonoBehaviour
 
     private void ShowRavenDialogue()
     {
-        if (ravenDialogueShown || ravenDialogue == null) return;
+        if (ravenDialogueShown || battleApproachDialogue == null) return;
 
         ravenDialogueShown = true;
-        ravenDialogue.alpha = 1f;
-        ravenDialogue.gameObject.SetActive(true);
-        SetBattleWalking(false);
-        ravenDialogueRoutine = StartCoroutine(FadeRavenDialogue());
+        ShowBattleApproachDialogue(ravenDialogueLine);
     }
 
-    private IEnumerator FadeRavenDialogue()
+    private void ShowBattleApproachDialogue(string line)
+    {
+        if (battleApproachDialogueText != null) battleApproachDialogueText.text = line;
+        battleApproachDialogue.alpha = 1f;
+        battleApproachDialogue.gameObject.SetActive(true);
+        SetBattleWalking(false);
+        battleApproachDialogueRoutine = StartCoroutine(FadeBattleApproachDialogue());
+    }
+
+    private IEnumerator FadeBattleApproachDialogue()
     {
         yield return new WaitForSecondsRealtime(2f);
 
         const float fadeDuration = .4f;
-        while (ravenDialogue != null && ravenDialogue.alpha > 0f)
+        while (battleApproachDialogue != null && battleApproachDialogue.alpha > 0f)
         {
-            ravenDialogue.alpha = Mathf.MoveTowards(ravenDialogue.alpha, 0f, Time.unscaledDeltaTime / fadeDuration);
+            battleApproachDialogue.alpha = Mathf.MoveTowards(battleApproachDialogue.alpha, 0f, Time.unscaledDeltaTime / fadeDuration);
             yield return null;
         }
 
-        ravenDialogueRoutine = null;
+        battleApproachDialogueRoutine = null;
     }
 
-    private void ResetRavenDialogue()
+    private void ResetBattleApproachDialogue()
     {
-        if (ravenDialogueRoutine != null) StopCoroutine(ravenDialogueRoutine);
-        ravenDialogueRoutine = null;
+        if (battleApproachDialogueRoutine != null) StopCoroutine(battleApproachDialogueRoutine);
+        battleApproachDialogueRoutine = null;
         ravenDialogueShown = false;
+        battleWarningShown = false;
+        if (battleApproachDialogueText != null) battleApproachDialogueText.text = ravenDialogueLine;
         ravenTakeoffSoundPlayed = false;
-        if (ravenDialogue != null) ravenDialogue.alpha = 0f;
+        if (battleApproachDialogue != null) battleApproachDialogue.alpha = 0f;
     }
 
     private void RestoreBattleCamera()
@@ -1972,7 +2003,7 @@ public class MainCycleDark : MonoBehaviour
         StopStageCombat();
         HideBattleAnnouncement();
         RestoreBattleCamera();
-        ResetRavenDialogue();
+        ResetBattleApproachDialogue();
         foreach (var spawned in battleInventoryHeroes)
         {
             if (spawned == null) continue;
@@ -2010,12 +2041,16 @@ public class MainCycleDark : MonoBehaviour
         ravenTakeoffCallback ??= PlayRavenTakeoffSound;
         foreach (var raven in battleRavens) raven.ResetBattleFlight();
         var dialogue = battleUI != null ? battleUI.transform.Find("dialogViewTest") : null;
-        ravenDialogue = null;
+        battleApproachDialogue = null;
+        battleApproachDialogueText = null;
         if (dialogue != null)
         {
-            if (!dialogue.TryGetComponent(out ravenDialogue)) ravenDialogue = dialogue.gameObject.AddComponent<CanvasGroup>();
-            ravenDialogue.blocksRaycasts = false;
-            ravenDialogue.alpha = 0f;
+            if (!dialogue.TryGetComponent(out battleApproachDialogue)) battleApproachDialogue = dialogue.gameObject.AddComponent<CanvasGroup>();
+            var message = dialogue.Find("dialogueMain/dialogueText");
+            battleApproachDialogueText = message != null ? message.GetComponent<TMP_Text>() : null;
+            ravenDialogueLine = battleApproachDialogueText != null ? battleApproachDialogueText.text : null;
+            battleApproachDialogue.blocksRaycasts = false;
+            battleApproachDialogue.alpha = 0f;
             UseHollowDialogueBorder(dialogue.Find("dialogueMain/Panel edge"));
             UseHollowDialogueBorder(dialogue.Find("dialogueMain/Voice pointer"));
         }
