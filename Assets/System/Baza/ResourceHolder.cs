@@ -8,6 +8,7 @@ using UnityEngine.UI;
 
 public class ResourceHolder : MonoBehaviour
 {
+    [SerializeField] private Color battleMysticColor = Color.red;
     public Sprite defaultTaskIcon;
     public GameObject emptyProj;
     public GameObject effSelf;
@@ -306,9 +307,12 @@ public class ResourceHolder : MonoBehaviour
         {
             var label = a.GetComponent<TextMeshProUGUI>();
             string job = r.dbObj.parsStr["job1"];
-            label.text = job;
-            label.color = string.Equals(job, "Mystic", System.StringComparison.OrdinalIgnoreCase)
-                ? new Color32(230, 75, 75, 255) : Color.white;
+            bool isMystic = string.Equals(job, "Mystic", StringComparison.OrdinalIgnoreCase) ||
+                (job != null && job.IndexOf("Mystic", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                 System.Text.RegularExpressions.Regex.IsMatch(job, @"^\s*<color=[^>]+>\s*Mystic\s*</color>\s*$",
+                     System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant));
+            label.text = isMystic ? "Mystic" : job;
+            label.color = isMystic ? battleMysticColor : Color.white;
             return;
         }
 

@@ -2643,8 +2643,8 @@ public class MainCycleDark : MonoBehaviour
             var mp = rect.Find("MpBar").GetComponent<Slider>();
             if (hp == null || mp == null) continue;
             hp.minValue = mp.minValue = 0;
-            hp.maxValue = mp.maxValue = 1;
-            hp.wholeNumbers = mp.wholeNumbers = false;
+            hp.maxValue = 1;
+            hp.wholeNumbers = false;
             hp.interactable = mp.interactable = false;
             // Disabled Sliders accept values but do not update their fill graphics.
             hp.enabled = mp.enabled = true;
@@ -2671,7 +2671,12 @@ public class MainCycleDark : MonoBehaviour
             float maxHp = bar.Hero.GetPar("max_health");
             float maxMp = bar.Hero.GetPar("max_mana");
             bar.Hp.SetValueWithoutNotify(maxHp > 0 ? Mathf.Clamp01(bar.Hero.GetPar("health") / maxHp) : 0);
-            bar.Mp.SetValueWithoutNotify(maxMp > 0 ? Mathf.Clamp01(bar.Hero.GetPar("mana") / maxMp) : 0);
+            float manaFraction = maxMp > 0 ? Mathf.Clamp01(bar.Hero.GetPar("mana") / maxMp) : 0;
+            // Whole-number mana sliders display complete icons. Keep empty and full distinct.
+            float manaValue = manaFraction * bar.Mp.maxValue;
+            if (bar.Mp.wholeNumbers && bar.Mp.maxValue > 1 && manaFraction > 0 && manaFraction < 1)
+                manaValue = Mathf.Clamp(manaValue, 1, bar.Mp.maxValue - 1);
+            bar.Mp.SetValueWithoutNotify(manaValue);
             if (battleBarsCamera == null || bar.Parent == null || bar.Canvas == null) continue;
             var screen = battleBarsCamera.WorldToScreenPoint(bar.Hero.main.transform.position);
             var canvas = bar.Canvas.rootCanvas;
