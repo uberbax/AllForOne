@@ -86,6 +86,8 @@ public class UIfiller : MonoBehaviour
     public Button take;
 
     public bool deactivateOverCnt = false;
+    [Tooltip("Keep an empty fixed slot visible when its command returns a null item.")]
+    public bool showEmptyFixedSlots;
 
     [Header("Subs for events")] 
     public string subParamChange = "";
@@ -353,7 +355,7 @@ public class UIfiller : MonoBehaviour
                         g.filler = this;
                         var em = g.GetComponent<CanvasGroup>();
                         if (em == null) em = g.gameObject.AddComponent<CanvasGroup>();
-                        em.alpha = res[i] != null ? 1 : 0;
+                        em.alpha = res[i] != null || showEmptyFixedSlots ? 1 : 0;
                         em.blocksRaycasts = res[i] != null;
                         g.obj = res[i];
                         //zdes

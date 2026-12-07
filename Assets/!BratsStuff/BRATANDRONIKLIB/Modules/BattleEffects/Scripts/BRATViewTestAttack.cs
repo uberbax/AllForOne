@@ -7,6 +7,7 @@ namespace BRATANDRONIKLIB
     // One isolated presentation per test button. Gameplay continues on the original actors.
     public sealed class BRATViewTestAttack : MonoBehaviour
     {
+        public string unitId;
         public UiLoopVideo actorPrefab;
         public BRATGraphicAttackSlash slashPrefab;
         [SerializeField] private GameObject worldSlashPrefab;
@@ -117,7 +118,7 @@ namespace BRATANDRONIKLIB
         {
             if (playing != null || !isActiveAndEnabled || !slot || !actorPrefab || (!worldSlashPrefab && !slashPrefab)) return;
             CreatePreview();
-            playing = StartCoroutine(ShowAttack());
+            playing = StartCoroutine(ShowPreview());
         }
 
         private void CreatePreview()
@@ -161,10 +162,10 @@ namespace BRATANDRONIKLIB
                 var legs = rect.Find("legs");
                 footOffset = legs ? legs.position - rect.position : Vector3.down*(height*.45f);
             }
-            Follow();
+            PositionAtHome();
         }
 
-        private void Follow()
+        private void PositionAtHome()
         {
             if (original) { preview.transform.position = original.transform.position; return; }
             Vector3 foot = slot.transform.position;
@@ -177,6 +178,52 @@ namespace BRATANDRONIKLIB
             preview.transform.position = foot-footOffset;
         }
 
+        private IEnumerator ShowPreview()
+        {
+            // Yield once so even an early exit clears the stored coroutine handle.
+            yield return null;
+            try
+            {
+                var home = preview.transform.position;
+                var direction = temporaryEnemy ? Vector3.left : Vector3.right;
+                var destination = home + direction * height;
+                float speed = MainStates.NaprigApproachSpeed(unitId);
+                actor.Play("run");
+                float deadline = Time.unscaledTime + 10f;
+                while (!actor.IsAnimationVisible("run"))
+                {
+                    if (Time.unscaledTime >= deadline) yield break;
+                    yield return null;
+                }
+                HideOriginal();
+                while (preview.transform.position != destination)
+                {
+                    preview.transform.position = Vector3.MoveTowards(preview.transform.position,
+                        destination, speed * Time.unscaledDeltaTime);
+                    yield return null;
+                }
+
+                yield return ShowAttack();
+                actor.PlayReturn(MainStates.NaprigMoveRate(unitId));
+                deadline = Time.unscaledTime + actor.GetAnimationDuration("return") + 10f;
+                while (!actor.IsAnimationFinished("return") && Time.unscaledTime < deadline)
+                {
+                    if (actor.TryGetAnimationMovementProgress("return", out float progress))
+                        preview.transform.position = Vector3.Lerp(destination, home, Mathf.SmoothStep(0f, 1f, progress));
+                    else if (actor.IsAnimationMovementReady("return"))
+                        preview.transform.position = Vector3.MoveTowards(preview.transform.position,
+                            home, speed * Time.unscaledDeltaTime);
+                    yield return null;
+                }
+                preview.transform.position = home;
+            }
+            finally
+            {
+                Release();
+                playing = null;
+            }
+        }
+
         private IEnumerator ShowAttack()
         {
             actor.PlayFrameSyncedAttack();
@@ -184,10 +231,9 @@ namespace BRATANDRONIKLIB
             bool first=false, second=false, third=false, shown=false;
             while (Time.unscaledTime < deadline)
             {
-                Follow();
                 if (actor.TryGetAnimationFrame("attack",out long frame))
                 {
-                    if (!shown) { HideOriginal(); shown=true; }
+                    shown=true;
                     if (!first && frame>=firstHitFrame) { Strike(firstHitUV, worldSlashAngle, Hit.First); first=true; }
                     if (!second && secondHitFrame>=0 && frame>=secondHitFrame) { Strike(secondHitUV, alternateSlashAngle, Hit.Second); second=true; }
                     if (!third && thirdHitFrame>=0 && frame>=thirdHitFrame) { Strike(thirdHitUV, thirdSlashAngle, Hit.Third); third=true; }
@@ -196,13 +242,6 @@ namespace BRATANDRONIKLIB
                 yield return null;
             }
             if (!shown) Debug.LogWarning("Test attack video did not produce a frame: " + actorPrefab.name,this);
-            if (temporaryEnemy && shown)
-            {
-                actor.Play("idle");
-                yield return new WaitForSecondsRealtime(2f);
-            }
-            Release();
-            playing=null;
         }
 
         private void HideOriginal()

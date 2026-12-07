@@ -39,6 +39,9 @@ public sealed class UiLoopVideo : MonoBehaviour
     private AudioSource secondaryAudio;
     private VideoPlayer current;
     private VideoPlayer pending;
+    private VideoPlayer acceleratedReturn;
+    private float originalReturnRate;
+    private float returnRate;
     private VideoPlayer frameSyncedPlayer;
     private bool savedSkipOnDrop;
     private string currentName;
@@ -80,6 +83,18 @@ public sealed class UiLoopVideo : MonoBehaviour
     public void CrossFade(string anim) => ChangeAnimation(anim, false);
 
     public void Play(string anim) => ChangeAnimation(anim, true);
+
+    public void PlayReturn(float rate)
+    {
+        Play("return");
+        if (rate == 1f) return;
+        var player = pendingName == "return" ? pending : currentName == "return" ? current : null;
+        if (player == null) return;
+        if (acceleratedReturn != player) originalReturnRate = player.playbackSpeed;
+        acceleratedReturn = player;
+        returnRate = rate;
+        if (player.isPrepared && player.canSetPlaybackSpeed) player.playbackSpeed = rate;
+    }
 
     public void PlayOnce(string anim) => ChangeAnimation(anim, true, loopOverride: false);
 
@@ -324,6 +339,7 @@ public sealed class UiLoopVideo : MonoBehaviour
     private void Prepared(VideoPlayer source)
     {
         if (source != pending) return;
+        if (source == acceleratedReturn && source.canSetPlaybackSpeed) source.playbackSpeed = returnRate;
         if (pendingStartFrame > 0) source.frame = pendingStartFrame;
         pendingPlaybackStarted = true;
         if (source.audioOutputMode == VideoAudioOutputMode.AudioSource)
@@ -566,6 +582,11 @@ public sealed class UiLoopVideo : MonoBehaviour
         if (player == null)
             return;
 
+        if (player == acceleratedReturn)
+        {
+            if (player.canSetPlaybackSpeed) player.playbackSpeed = originalReturnRate;
+            acceleratedReturn = null;
+        }
         if (player == frameSyncedPlayer) RestoreFrameSkipping();
 
         player.prepareCompleted -= Prepared;

@@ -3845,6 +3845,15 @@ public class MainStates : MonoBehaviour
         StartCoroutine(ApproachNaprig(who, home, destination, onArrived, attackAnimation, action));
     }
 
+    public static float NaprigMoveRate(string unitId) => unitId switch
+    {
+        "hero_thief" or "hero_warrior" or "zombie1" or "zombie3" => 2f,
+        "cultist_boss" => 1.5f,
+        _ => 1f
+    };
+
+    public static float NaprigApproachSpeed(string unitId) => 5f * NaprigMoveRate(unitId);
+
     private IEnumerator ApproachNaprig(RObj who, Vector3 home, Vector3 destination, Action onArrived,
         string attackAnimation, IDisposable action)
     {
@@ -3874,7 +3883,7 @@ public class MainStates : MonoBehaviour
                 }
             }
             if (who.main == null || !who.main.activeInHierarchy || who.GetPar("health") <= 0) yield break;
-            const float approachSpeed = 5f;
+            float approachSpeed = NaprigApproachSpeed(who.dbID);
             float overrideSpeed = ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.over_proj_spd);
             float duration = Vector3.Distance(who.main.transform.position, destination) /
                              (overrideSpeed > 0f ? overrideSpeed : approachSpeed);
@@ -3943,7 +3952,7 @@ public class MainStates : MonoBehaviour
             if (playReturn)
             {
                 if (animator != null) animator.SetState("return", autoIdle: false);
-                video.Play("return");
+                video.PlayReturn(NaprigMoveRate(who.dbID));
                 // Keep anticipation planted; move only once the clip reaches its movement cue.
                 float readyDeadline = Time.realtimeSinceStartup + 5f;
                 while (!video.IsAnimationMovementReady("return") || video.IsReactionPlaying)
@@ -3977,7 +3986,7 @@ public class MainStates : MonoBehaviour
                 arrived = true;
             }
             else
-                UtilsControl.Instance.MoveTo(who.main.transform, 5, home, () => arrived = true,
+                UtilsControl.Instance.MoveTo(who.main.transform, NaprigApproachSpeed(who.dbID), home, () => arrived = true,
                     null, useRight: false, ignoreFlip: true);
             float deadline = Time.realtimeSinceStartup + (playReturn ? video.GetAnimationDuration("return") + 10f : 0);
             while (!arrived || (playReturn && video != null && video.isActiveAndEnabled &&

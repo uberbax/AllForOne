@@ -81,6 +81,25 @@ public sealed class ItemTooltipStats : MonoBehaviour
         return (count - previewRowCount) * rowPitch;
     }
 
+    public static bool TryGetEquipmentStat(RObj item, string preferred, out string label, out string format, out float value)
+    {
+        label = string.Empty;
+        format = string.Empty;
+        value = 0f;
+        if (item == null) return false;
+        foreach (var stat in Definitions)
+        {
+            if (label.Length != 0 && stat.Key != preferred) continue;
+            float bonus = ReadValue(item, stat.Key);
+            if (bonus == 0f) continue;
+            label = stat.Label;
+            format = stat.Format;
+            value = bonus;
+            if (stat.Key == preferred) break;
+        }
+        return label.Length != 0;
+    }
+
     private static float ReadValue(RObj item, string key)
     {
         // Health on an item is an equipment bonus, independent of damage taken by actors.
