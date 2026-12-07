@@ -56,7 +56,7 @@ public sealed class ItemTooltipStats : MonoBehaviour
     internal float Bind(RObj item)
     {
         int count = 0;
-        if (item != null)
+        if (item != null && !IsPlainItem(item))
         {
             var icons = ResourceHolder.instance.pars;
             foreach (var stat in Definitions)
@@ -98,6 +98,13 @@ public sealed class ItemTooltipStats : MonoBehaviour
             if (stat.Key == preferred) break;
         }
         return label.Length != 0;
+    }
+
+    private static bool IsPlainItem(RObj item)
+    {
+        var pars = item.dbObj?.pars;
+        return pars != null && pars.TryGetValue("subtype", out var subtype) && subtype == MainStates.subtypes["none"] &&
+               (!pars.TryGetValue("slot", out var slot) || slot < 0);
     }
 
     private static float ReadValue(RObj item, string key)

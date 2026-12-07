@@ -19,6 +19,9 @@ public sealed class BattleTurnPanel : MonoBehaviour
     {
         if (panel == null) return;
         fillers = panel.GetComponentsInChildren<UIfiller>(true);
+        var equipmentStats = panel.transform.Find("bottom/inventory/slotlist");
+        if (equipmentStats != null && equipmentStats.TryGetComponent<UIfiller>(out var equipmentFiller))
+            equipmentFiller.showEmptyFixedSlots = true;
         foreach (var stat in panel.GetComponentsInChildren<ViewPar>(true))
             stat.numberFormat = "0";
     }

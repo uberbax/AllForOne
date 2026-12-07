@@ -2431,7 +2431,8 @@ public class MainCycleDark : MonoBehaviour
         {
             if (drop.Value <= 0 || !ResourceHolder.instance.items.ContainsKey(drop.Key)) continue;
             var item = DatabaseAll.instance.CreateItem(drop.Key, drop.Value, withEmpty: false, withVisual: false);
-            if (item.it == ItemType.item && ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.randomize_drop_stats) > 0)
+            if (item.it == ItemType.item && item.dbObj.pars.TryGetValue("slot", out var slot) && slot >= 0 &&
+                ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.randomize_drop_stats) > 0)
                 state.RandomizeItemStats(item);
             item.index = inventory.GetFreeIndex(item.dbObj.sizeX, item.dbObj.sizeY);
             item.owner = inventory;
