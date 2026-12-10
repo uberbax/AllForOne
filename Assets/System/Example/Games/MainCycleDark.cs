@@ -73,6 +73,7 @@ public class MainCycleDark : MonoBehaviour
     
     [Header("Embark")]
     public Button embark;
+    [SerializeField] private Sprite embarkWarningIcon;
     public GameObject map;
     [SerializeField] private Slider missionMapExperience;
     [SerializeField] private TMP_Text missionMapLevel;
@@ -577,6 +578,7 @@ public class MainCycleDark : MonoBehaviour
 
     private void OnDisable()
     {
+        if (embarkWarning != null) embarkWarning.SetActive(false);
         if (prisonLiftSource != null) prisonLiftSource.Stop();
         ClearInventoryDragHighlight();
         footstepsMovementFrame = -1;
@@ -2778,9 +2780,49 @@ public class MainCycleDark : MonoBehaviour
         missionMapSkillRunes.SetText("{0:0}", state.GetItemsCount("skill_rune"));
     }
 
+    private GameObject embarkWarning;
+    private TMP_Text embarkWarningDescription;
+
     public void HandleEmbark()
     {
+        var statistics = ModelStatistics.instance;
+        if (statistics == null || MainStates.instance?.playerData == null) return;
+
+        if (!TavernDialogue.HasRecruitedCompanion())
+        {
+            ShowEmbarkWarning("Visit the tavern and recruit a companion before leaving town.");
+            return;
+        }
+
+        if (statistics.GetStatValue(DarkQuestList.Purchase, false) < 1)
+        {
+            ShowEmbarkWarning("Visit the shop and buy at least one item before leaving town.");
+            return;
+        }
+
+        if (embarkWarning != null) embarkWarning.SetActive(false);
         Transitioner.instance.Simple(prev, new List<GameObject> { map }, null);
+    }
+
+    private void ShowEmbarkWarning(string description)
+    {
+        if (embarkWarning == null)
+        {
+            embarkWarning = Instantiate(prisonFeedWarning, managment.transform, false);
+            embarkWarning.name = "UI Leave Town Warning";
+            var panel = embarkWarning.transform.Find("Image");
+            panel.Find("HeaderGlow/head").GetComponent<TMP_Text>().text = "Your party is too weak";
+            embarkWarningDescription = panel.Find("Description").GetComponent<TMP_Text>();
+
+            var icon = panel.Find("Empty Feeding Bowl").GetComponent<Image>();
+            icon.sprite = embarkWarningIcon;
+            icon.preserveAspect = true;
+            icon.gameObject.SetActive(embarkWarningIcon != null);
+        }
+
+        embarkWarningDescription.text = description;
+        embarkWarning.transform.SetAsLastSibling();
+        embarkWarning.SetActive(true);
     }
     
     public void HandleBack()
