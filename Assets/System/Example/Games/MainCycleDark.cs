@@ -2790,13 +2790,13 @@ public class MainCycleDark : MonoBehaviour
 
         if (!TavernDialogue.HasRecruitedCompanion())
         {
-            ShowEmbarkWarning("Visit the <color=yellow>INN</color> and recruit a companion before leaving town.");
+            ShowEmbarkWarning("Visit the <color=yellow><b>INN</b></color> and recruit a companion before leaving town.");
             return;
         }
 
         if (statistics.GetStatValue(DarkQuestList.Purchase, false) < 1)
         {
-            ShowEmbarkWarning("Visit the <color=yellow>SHOP</color> and buy at least one item before leaving town.");
+            ShowEmbarkWarning("Visit the <color=yellow><b>SHOP</b></color> and buy at least one item before leaving town.");
             return;
         }
 
