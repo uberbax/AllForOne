@@ -2790,13 +2790,13 @@ public class MainCycleDark : MonoBehaviour
 
         if (!TavernDialogue.HasRecruitedCompanion())
         {
-            ShowEmbarkWarning("Visit the tavern and recruit a companion before leaving town.");
+            ShowEmbarkWarning("Visit the <color=yellow>INN</color> and recruit a companion before leaving town.");
             return;
         }
 
         if (statistics.GetStatValue(DarkQuestList.Purchase, false) < 1)
         {
-            ShowEmbarkWarning("Visit the shop and buy at least one item before leaving town.");
+            ShowEmbarkWarning("Visit the <color=yellow>SHOP</color> and buy at least one item before leaving town.");
             return;
         }
 
@@ -2813,6 +2813,7 @@ public class MainCycleDark : MonoBehaviour
             var panel = embarkWarning.transform.Find("Image");
             panel.Find("HeaderGlow/head").GetComponent<TMP_Text>().text = "Your party is too weak";
             embarkWarningDescription = panel.Find("Description").GetComponent<TMP_Text>();
+            embarkWarningDescription.richText = true;
 
             var icon = panel.Find("Empty Feeding Bowl").GetComponent<Image>();
             icon.sprite = embarkWarningIcon;
