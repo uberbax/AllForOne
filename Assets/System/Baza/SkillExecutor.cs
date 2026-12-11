@@ -29,7 +29,6 @@ public class SkillExecutor : MonoBehaviour
     private const float MageLaserStartDelay = .3f;
     private const float MageLaserHitInterval = .2f;
     private const float WarriorSpinDistance = .8f;
-    private const float WarriorSpinRadius = 1.8f;
     private const int WarriorSpinStartFrame = 21;
     private const int WarriorSpinEndFrame = 57;
     // Hammer sweep on each turn of charVideo_armoured's ult clip.
@@ -600,13 +599,7 @@ public class SkillExecutor : MonoBehaviour
         var approachTarget = targets[0];
         bool spinning = skill.dbObj.ID == WarriorUltimate;
         if (spinning)
-        {
-            Vector3 start = Vector3.LerpUnclamped(caster.main.transform.position, approachTarget.Position,
-                ConfigLoader.GetMetaParamValue(ConfigLoader.MetaParam.naprig_prc));
-            // Raise and frame the enemies the hammer can reach along the spin.
-            targets.RemoveAll(target => !WarriorSpinHitFrames.Any(frame =>
-                MainStates.instance.GetDistance(WarriorSpinPosition(start, frame), target, out _) <= WarriorSpinRadius));
-        }
+            targets = GetWarriorSpinTargets(caster, reqTag, except);
         else
         {
             int count = Mathf.Min(targets.Count, Mathf.Max(1, (int)skill.GetPar("targets")));
@@ -640,6 +633,15 @@ public class SkillExecutor : MonoBehaviour
         return ExecReso.OK;
     }
 
+    private static List<RObj> GetWarriorSpinTargets(RObj caster, string reqTag, List<RObj> except)
+    {
+        var battleTag = string.IsNullOrEmpty(reqTag) ? "sword" : reqTag;
+        return MainStates.instance.allMetas.Values.Where(target =>
+            IsUltimateParticipantActive(target) && target.it == ItemType.monster &&
+            target.META_TAGS.Contains(battleTag) && target.tags.Count > 0 && target.tags[0] != caster.tags[0] &&
+            target.GetPar("immortal") <= 0 && (except == null || !except.Contains(target))).ToList();
+    }
+
     private static Vector3 WarriorSpinPosition(Vector3 start, long frame)
     {
         float progress = Mathf.InverseLerp(WarriorSpinStartFrame, WarriorSpinEndFrame, frame);
@@ -663,10 +665,9 @@ public class SkillExecutor : MonoBehaviour
                 {
                     Vector3 hitPosition = WarriorSpinPosition(start, WarriorSpinHitFrames[nextHit++]);
                     caster.main.transform.position = caster.Position = hitPosition;
-                    foreach (var target in GetAllTargets(caster, skill, reqTag, except: except))
+                    foreach (var target in GetWarriorSpinTargets(caster, reqTag, except))
                     {
-                        if (target.it != ItemType.monster || !IsUltimateParticipantActive(target) ||
-                            MainStates.instance.GetDistance(hitPosition, target, out _) > WarriorSpinRadius) continue;
+                        if (!IsUltimateParticipantActive(target)) continue;
                         MainStates.instance.DealDamage(target, skill);
                         if (!IsUltimateParticipantActive(caster)) yield break;
                     }

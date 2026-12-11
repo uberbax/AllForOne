@@ -3082,6 +3082,7 @@ public class MainCycleDark : MonoBehaviour
         MainStates.anyPickAdd = new Bon { Key = "exp", Value = 10 };
         MainStates.pickOverHead = true;
         
+        MainStates.instance.GrantKillProgressionCurrencies = false;
         XDdeath.contributeEach = true;
         XDdeath.autoAddExp = false;
         XDdeath.fadeAfter = 1;

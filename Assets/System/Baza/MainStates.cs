@@ -248,6 +248,8 @@ public class MainStates : MonoBehaviour
     
     public static List<(string, string)> overridesViz = null;
 
+    internal bool GrantKillProgressionCurrencies { get; set; } = true;
+
     //battle_reward
     public Dictionary<string, List<Bon>> dropTables = new Dictionary<string, List<Bon>>();
     //last_boss
@@ -804,18 +806,16 @@ public class MainStates : MonoBehaviour
         var source = holder != null ? holder.filler : null;
         if (source == null || holder.obj == null) return false;
 
-        var market = source.transform;
-        while (market != null && market.name != "MARKET")
-            market = market.parent;
+        var market = FindMarketRoot(source.transform);
         if (market == null) return false;
 
-        bool fromShop = source.from != null && source.fillFunc.Split(',').Contains("buy");
+        bool fromShop = IsMarketShop(source);
         foreach (var target in UIfiller.instances)
         {
             if (target == source || !target.isActiveAndEnabled || !target.transform.IsChildOf(market))
                 continue;
 
-            bool toShop = target.from != null && target.fillFunc.Split(',').Contains("buy");
+            bool toShop = IsMarketShop(target);
             if (fromShop == toShop || target.command != "GET_ITEMS" ||
                 (!toShop && (target.from != null || target.findRobj)))
                 continue;
@@ -828,13 +828,7 @@ public class MainStates : MonoBehaviour
                 continue;
 
             if (source.compatibility == target.compatibility)
-            {
-                var shop = fromShop ? source : target;
-                var merchant = shop.from.spawnedUnit;
-                var player = lastAllySelected ?? mainPlayer;
-                if (merchant != null && player != merchant)
-                    TradeMarketItem(holder.obj, fromShop ? merchant : player, fromShop ? player : merchant, fromShop);
-            }
+                TradeMarketSlot(holder.obj, fromShop ? source : target, fromShop);
 
             source.OnEnable();
             target.OnEnable();
@@ -843,6 +837,39 @@ public class MainStates : MonoBehaviour
 
         // Shop goods must never fall through to the unpaid inventory transfer.
         return fromShop;
+    }
+
+    private static Transform FindMarketRoot(Transform current)
+    {
+        while (current != null && current.name != "MARKET")
+            current = current.parent;
+        return current;
+    }
+
+    private static bool IsMarketShop(UIfiller filler) =>
+        filler.from != null && filler.fillFunc.Split(',').Contains("buy");
+
+    private void TradeMarketClick(RObj item, UIfiller source)
+    {
+        if (item?.dbObj == null || !source.isActiveAndEnabled || source.command != "GET_ITEMS") return;
+        var market = FindMarketRoot(source.transform);
+        if (market == null) return;
+
+        bool buying = IsMarketShop(source);
+        if (!buying && (source.from != null || source.findRobj)) return;
+        var shop = buying ? source : UIfiller.instances.FirstOrDefault(filler =>
+            filler.isActiveAndEnabled && filler.transform.IsChildOf(market) &&
+            filler.command == "GET_ITEMS" && filler.compatibility == source.compatibility && IsMarketShop(filler));
+        if (shop != null)
+            TradeMarketSlot(item, shop, buying);
+    }
+
+    private void TradeMarketSlot(RObj item, UIfiller shop, bool buying)
+    {
+        var merchant = shop.from.spawnedUnit;
+        var player = lastAllySelected ?? mainPlayer;
+        if (merchant == null || player == null || player == merchant) return;
+        TradeMarketItem(item, buying ? merchant : player, buying ? player : merchant, buying);
     }
 
     private bool TradeMarketItem(RObj item, RObj seller, RObj buyer, bool buying)
@@ -2178,6 +2205,11 @@ public class MainStates : MonoBehaviour
     public void ClickedSome(RObj o, UnoAll u, ObjHolder h, bool parsed = false)
     {
         if (h.filler?.ItemClicksDisabled == true) return;
+        if (h.filler?.replaceClick == "market_trade")
+        {
+            TradeMarketClick(h.obj, h.filler);
+            return;
+        }
         
 
         if (h.filler != null && h.filler.replaceClick.Length > 1)
@@ -3726,8 +3758,11 @@ public class MainStates : MonoBehaviour
             int wilmerShare = ModelStatistics.instance.GetStatValue(TavernDialogue.WilmerContractStat, false);
             gold -= gold * Mathf.Clamp(wilmerShare, 0, 100) / 100;
             aa.Add(new Bon { Key = "gold", Value = gold });
-            aa.Add(new Bon { Key = "res1", Value = (int)(g0 * 12) });
-            aa.Add(new Bon { Key = "battlepass_point", Value = 50 });
+            if (GrantKillProgressionCurrencies)
+            {
+                aa.Add(new Bon { Key = "res1", Value = g0 * 12 });
+                aa.Add(new Bon { Key = "battlepass_point", Value = 50 });
+            }
         }
 
         //if there was a levelup

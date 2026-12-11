@@ -15,15 +15,6 @@ public sealed class FPSCounter : MonoBehaviour
     private float elapsed;
     private int frames;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void CreateCounter()
-    {
-        if (Object.FindFirstObjectByType<FPSCounter>(FindObjectsInactive.Include) != null) return;
-        var root = new GameObject("FPSCounter");
-        root.AddComponent<FPSCounter>();
-        DontDestroyOnLoad(root);
-    }
-
     private void Awake()
     {
         // Separate overlay keeps the counter above windows without intercepting UI input.

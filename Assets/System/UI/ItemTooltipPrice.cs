@@ -33,7 +33,7 @@ public sealed class ItemTooltipPrice : MonoBehaviour
 
     public void Bind(RObj item)
     {
-        var price = item?.dbObj != null && (item.it == ItemType.item || item.it == ItemType.gear)
+        var price = item?.dbObj != null && item.dbObj.ID != "gold" && (item.it == ItemType.item || item.it == ItemType.gear)
             ? UpgradeSystem.instance?.GetPrice(item, "buy")
             : null;
         int count = price?.Count ?? 0;
