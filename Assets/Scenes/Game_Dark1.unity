@@ -106259,7 +106259,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0.49, y: 0.63}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0.86, y: 1.13}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &255930091
@@ -308980,6 +308980,7 @@ GameObject:
   - component: {fileID: 743900663}
   - component: {fileID: 743900662}
   - component: {fileID: 743900665}
+  - component: {fileID: 743900666}
   m_Layer: 5
   m_Name: ava
   m_TagString: Untagged
@@ -309069,6 +309070,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e6829dbd6ef6109469f41ff72c0b2b90, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BRATGUIBackgroundCover
+--- !u!114 &743900666
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 743900660}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3000b9c4a423d1f4ca1f028b0f5b7d0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BRATGUIArtworkAnchors
+  attachments:
+  - target: {fileID: 1264426793}
+    point: {x: 0.65925926, y: 0.73421055}
 --- !u!1 &744278059
 GameObject:
   m_ObjectHideFlags: 0
@@ -406489,7 +406505,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -2.49, y: 0.55}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0.86, y: 1.13}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &990015431
@@ -644266,6 +644282,7 @@ GameObject:
   - component: {fileID: 1552528395}
   - component: {fileID: 1552528394}
   - component: {fileID: 1552528393}
+  - component: {fileID: 1552528396}
   m_Layer: 5
   m_Name: table
   m_TagString: Untagged
@@ -644343,6 +644360,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1552528391}
   m_CullTransparentMesh: 1
+--- !u!114 &1552528396
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1552528391}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3000b9c4a423d1f4ca1f028b0f5b7d0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BRATGUIArtworkAnchors
+  attachments:
+  - target: {fileID: 946162775}
+    point: {x: 0.25882354, y: 0.8784314}
+  - target: {fileID: 472823850}
+    point: {x: 0.827451, y: 0.9137255}
 --- !u!1 &1552724902 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6370063194296095094, guid: 8b806b40ab85bb2428a0b149e2c59142, type: 3}
@@ -798484,6 +798518,7 @@ GameObject:
   - component: {fileID: 1918394342}
   - component: {fileID: 1918394344}
   - component: {fileID: 1918394343}
+  - component: {fileID: 1918394345}
   m_Layer: 5
   m_Name: Image
   m_TagString: Untagged
@@ -798549,6 +798584,29 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1918394341}
   m_CullTransparentMesh: 1
+--- !u!114 &1918394345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1918394341}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc14dc425d82a194295a0f026a4d8bbe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BRATGUIArtworkSeam
+  columns:
+  - {x: 0, y: 0}
+  - {x: 0.06620429, y: 0.08518801}
+  - {x: 0.18095839, y: 0.19795531}
+  - {x: 0.33102143, y: 0.3411444}
+  - {x: 0.4892812, y: 0.48997492}
+  - {x: 0.6431274, y: 0.63786376}
+  - {x: 0.8070618, y: 0.77902997}
+  - {x: 0.9583859, y: 0.92451227}
+  - {x: 1, y: 1}
+  bottomFeather: 0.085
 --- !u!1 &1918567431
 GameObject:
   m_ObjectHideFlags: 0
@@ -830890,6 +830948,7 @@ GameObject:
   - component: {fileID: 1998910829}
   - component: {fileID: 1998910828}
   - component: {fileID: 1998910831}
+  - component: {fileID: 1998910832}
   m_Layer: 5
   m_Name: ava
   m_TagString: Untagged
@@ -830979,6 +831038,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e6829dbd6ef6109469f41ff72c0b2b90, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BRATGUIBackgroundCover
+--- !u!114 &1998910832
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1998910826}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3000b9c4a423d1f4ca1f028b0f5b7d0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BRATGUIArtworkAnchors
+  attachments:
+  - target: {fileID: 2135189372}
+    point: {x: 0.53486484, y: 0.58648646}
+  - target: {fileID: 483437260}
+    point: {x: 0.26756757, y: 0.66756755}
+  - target: {fileID: 1341363453}
+    point: {x: 0.51, y: 0.8405405}
+  - target: {fileID: 477448718}
+    point: {x: 0.6131081, y: 0.9459459}
+  - target: {fileID: 928147570}
+    point: {x: 0.71486485, y: 0.9459459}
 --- !u!1 &1999378952 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 5300725035067860242, guid: 8b806b40ab85bb2428a0b149e2c59142, type: 3}
