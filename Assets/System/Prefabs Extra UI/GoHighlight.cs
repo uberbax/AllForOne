@@ -1,29 +1,25 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 
+[RequireComponent(typeof(CanvasGroup))]
 public class GoHighlight : MonoBehaviour
 {
-    private RObj mon;
-    ObjHolder holder;
-    private CanvasGroup cg;
+    private ObjHolder holder;
+    private CanvasGroup group;
+
     private void OnEnable()
     {
-        cg = GetComponent<CanvasGroup>();
+        group = GetComponent<CanvasGroup>();
         holder = GetComponentInParent<ObjHolder>();
-        mon = holder.obj;
+        Refresh();
     }
 
-    private void Update()
+    private void LateUpdate() => Refresh();
+
+    private void Refresh()
     {
-        if (MainStates.instance.curObjs["cur_hero"] == mon)
-        {
-            cg.alpha = 1;
-        }
-        else
-        {
-            cg.alpha = 0;
-        }
+        var state = MainStates.instance;
+        bool selected = holder && holder.obj != null && state != null &&
+            state.curObjs.TryGetValue("cur_hero", out var hero) && hero == holder.obj;
+        group.alpha = selected ? 1f : 0f;
     }
 }
