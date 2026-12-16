@@ -16,6 +16,7 @@ public class PopupoManager : MonoBehaviour
 
     public GameObject tooltip;
     [SerializeField] private GameObject skillTooltip;
+    [SerializeField] private TMP_Text skillTooltipManaCost;
     private ObjHolder skillTooltipHolder;
     private Transform skillTooltipSource;
     public GameObject alert;
@@ -155,6 +156,12 @@ public class PopupoManager : MonoBehaviour
         skillTooltipHolder.noTrack = true;
         skillTooltipHolder.obj = skill;
         skillTooltipSource = source;
+        if (skillTooltipManaCost != null)
+        {
+            float manaCost = skill.GetPar("manacost");
+            skillTooltipManaCost.gameObject.SetActive(manaCost > 0);
+            if (manaCost > 0) skillTooltipManaCost.text = $"Mana Cost: {manaCost:0.##}";
+        }
         skillTooltip.SetActive(true);
         PlaceBottomLeftToSourceTopRight(source, (RectTransform)skillTooltip.transform);
     }
