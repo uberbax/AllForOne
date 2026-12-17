@@ -47,7 +47,8 @@ public sealed class BattleEnemyInfo : MonoBehaviour
             enemyName.text = DisplayName(enemy.dbObj.ID);
             var labels = enemy.dbObj.labelis;
             enemyClass.text = labels.Count == 0 ? "Enemy" : "Enemy " + DisplayName(labels[labels.Count - 1]);
-            int rank = enemy.dbObj.ID == "cultist_boss" ? (int)RarityType.epic : (int)enemy.GetPar("rarity");
+            int rank = enemy.dbObj.ID == "cultist_boss" || enemy.GetPar("is_boss") > 0
+                    ? (int)RarityType.epic : (int)enemy.GetPar("rarity");
             rarity.text = resources != null && resources.rareString.TryGetValue(rank, out var rankName)
                 ? DisplayName(rankName) : ((RarityType)rank).ToString();
             rarity.color = resources != null && resources.rareColors.TryGetValue(rank, out var tint) ? tint : Color.white;

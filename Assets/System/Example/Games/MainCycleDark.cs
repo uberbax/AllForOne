@@ -780,6 +780,10 @@ public class MainCycleDark : MonoBehaviour
 
     public void HandleMarkers()
     {
+        var title = infoBattle.transform.Find("Image/head")?.GetComponent<TMP_Text>();
+        var description = infoBattle.transform.Find("Image/Description")?.GetComponent<TMP_Text>();
+        var defaultTitle = title != null ? title.text : null;
+        var defaultDescription = description != null ? description.text : null;
         foreach (var marker in missions)
         {
             if (marker == null) continue;
@@ -787,14 +791,30 @@ public class MainCycleDark : MonoBehaviour
             // Keep the original prefab instance names working in saved versions of Game_Dark1.
             bool returnsToTown = markerName == "mark_town" || markerName == "markitem (3)";
             if (returnsToTown || markerName == "mark_quest1" || markerName == "mark_quest2" ||
-                markerName == "mark_quest3" || markerName == "markitem (2)" ||
+                markerName == "mark_quest3" || markerName == "mark_quest4" || markerName == "mark_quest5" ||
+                markerName == "markitem (2)" ||
                 markerName == "markitem (6)" || markerName == "markitem (7)")
             {
                 if (marker.targetGraphic != null) marker.targetGraphic.raycastTarget = true;
             }
 
             if (returnsToTown) marker.onClick.AddListener(HandleBack);
-            else marker.onClick.AddListener(() => infoBattle.SetActive(true));
+            else marker.onClick.AddListener(() =>
+            {
+                selectedBattleLocation = markerName switch
+                {
+                    "mark_quest1" => "autumn",
+                    "mark_quest2" => "marsh",
+                    "mark_quest3" => "winter",
+                    "mark_quest4" => "cathedral",
+                    "mark_quest5" => "graveyard",
+                    _ => null
+                };
+                var region = FindBattleLocation(selectedBattleLocation);
+                if (title != null) title.text = string.IsNullOrEmpty(region?.title) ? defaultTitle : region.title;
+                if (description != null) description.text = string.IsNullOrEmpty(region?.description) ? defaultDescription : region.description;
+                infoBattle.SetActive(true);
+            });
         }
         
         List<GameObject> toDeactiv = new List<GameObject>();
@@ -808,14 +828,126 @@ public class MainCycleDark : MonoBehaviour
             var battleObjects = new List<GameObject> { backs, heroes, battleUI };
             battleObjects.AddRange(battleBgs);
             battleEntryInProgress = true;
+            string location = selectedBattleLocation;
             Transitioner.instance.Simple(map, battleObjects,
                 end: () => battleEntryInProgress = false,
                 toDeactivate: toDeactiv,
-                prepare: SpawnInventoryHeroes);
+                prepare: () => SpawnInventoryHeroes(location));
         });
     }
 
     private bool battleEntryInProgress;
+    private string selectedBattleLocation;
+
+    [Serializable]
+    private sealed class BattleLocation
+    {
+        public string id;
+        public Sprite sky;
+        public Sprite distant;
+        public Sprite distantContinue;
+        public Sprite near;
+        public Sprite nearContinue;
+        public Sprite path;
+        public Sprite ledge;
+        public Sprite soil;
+        public Sprite[] clouds;
+        public string title;
+        [TextArea] public string description;
+        public GameObject[] scenery;
+        public SpriteRenderer[] hiddenSprites;
+    }
+
+    [SerializeField] private BattleLocation[] battleLocations = Array.Empty<BattleLocation>();
+    private readonly Dictionary<SpriteRenderer, (Sprite Sprite, bool Enabled)> battleLocationOriginalSprites = new();
+    private readonly List<GameObject> battleLocationActivatedLayers = new();
+
+    private BattleLocation FindBattleLocation(string id) =>
+        id == null ? null : Array.Find(battleLocations, entry => entry != null && entry.id == id);
+
+    private void ApplyBattleLocation(string id)
+    {
+        // Graveyard uses the original background and props from the scene.
+        if (id == null || id == "graveyard") return;
+        var location = FindBattleLocation(id);
+        if (location == null)
+        {
+            Debug.LogWarning($"Battle location '{id}' has no background assigned.", this);
+            return;
+        }
+
+        // Custom scenery lives under the same parallax targets as the outdoor sprites.
+        if (location.scenery != null)
+            foreach (var item in location.scenery)
+            {
+                if (item == null || item.activeSelf) continue;
+                battleLocationActivatedLayers.Add(item);
+                item.SetActive(true);
+            }
+        if (location.hiddenSprites != null)
+            foreach (var item in location.hiddenSprites)
+                if (item != null) SwapBattleLayer(item.transform, null);
+
+        foreach (var background in battleBgs)
+        {
+            if (background == null) continue;
+            bool continuation = background.name == "BACKGROUND-BATTLE_CONTINUE";
+            if (!continuation && background.name != "BACKGROUND-BATTLE") continue;
+
+            var root = background.transform;
+            // Keep the scene's parallax targets and interaction children in place.
+            SwapBattleLayer(root.Find("BG Layer 01"), location.sky, activate: true);
+            SwapBattleLayer(root.Find("BG Layer 02"), continuation ? location.distantContinue : location.distant);
+            SwapBattleLayer(root.Find("BG Layer 03"), continuation ? location.nearContinue : location.near);
+            SwapBattleLayer(root.Find("BG Layer 04"), location.path);
+            SwapBattleLayer(root.Find("BG Layer 05"), location.ledge);
+            SwapBattleLayer(root.Find("BG Layer 06"), location.soil);
+
+            var cloudRoot = root.Find("BG Layer 01 Atlas");
+            if (cloudRoot == null) continue;
+            foreach (Transform cloud in cloudRoot)
+            {
+                int index = cloud.name switch
+                {
+                    "Cloud 03" => 0,
+                    "Cloud 04" => 1,
+                    "Cloud 05" => 2,
+                    "Cloud 07" => 3,
+                    _ => -1
+                };
+                SwapBattleLayer(cloud, index >= 0 && location.clouds != null && index < location.clouds.Length
+                    ? location.clouds[index] : null);
+            }
+        }
+    }
+
+    private void SwapBattleLayer(Transform layer, Sprite sprite, bool activate = false)
+    {
+        if (layer == null || !layer.TryGetComponent<SpriteRenderer>(out var renderer)) return;
+        battleLocationOriginalSprites.Add(renderer, (renderer.sprite, renderer.enabled));
+        if (sprite != null) renderer.sprite = sprite;
+        renderer.enabled = sprite != null;
+        if (activate && sprite != null && !layer.gameObject.activeSelf)
+        {
+            battleLocationActivatedLayers.Add(layer.gameObject);
+            layer.gameObject.SetActive(true);
+        }
+    }
+
+    private void RestoreBattleLocation()
+    {
+        foreach (var layer in battleLocationOriginalSprites)
+        {
+            if (layer.Key == null) continue;
+            layer.Key.sprite = layer.Value.Sprite;
+            layer.Key.enabled = layer.Value.Enabled;
+        }
+        battleLocationOriginalSprites.Clear();
+
+        foreach (var layer in battleLocationActivatedLayers)
+            if (layer != null) layer.SetActive(false);
+        battleLocationActivatedLayers.Clear();
+    }
     private readonly List<GameObject> battleInventoryHeroes = new List<GameObject>();
     private readonly List<RObj> battleGroundLoot = new List<RObj>();
     [SerializeField] private GameObject battleMinimap;
@@ -1997,6 +2129,7 @@ public class MainCycleDark : MonoBehaviour
     private void ClearBattleStage()
     {
         ClearBattleFogWake();
+        RestoreBattleLocation();
         HideBattleDistanceWarning();
         ResetBattleDefeat();
         wonBattleEncounters = 0;
@@ -2024,7 +2157,7 @@ public class MainCycleDark : MonoBehaviour
         StopTrackingBattleLoot();
     }
 
-    private void SpawnInventoryHeroes()
+    private void SpawnInventoryHeroes(string location)
     {
         var state = MainStates.instance;
         var resources = ResourceHolder.instance;
@@ -2037,7 +2170,8 @@ public class MainCycleDark : MonoBehaviour
         }
 
         ClearBattleStage();
-        ReadBattleEncounterConfig();
+        ApplyBattleLocation(location);
+        ReadBattleEncounterConfig(location);
         var flock = heroes.transform.Find("Raven Flock");
         battleRavens = flock != null ? flock.GetComponentsInChildren<RavenNpc>(true) : Array.Empty<RavenNpc>();
         ravenTakeoffCallback ??= PlayRavenTakeoffSound;
@@ -2165,37 +2299,17 @@ public class MainCycleDark : MonoBehaviour
             if (slot.TryGetComponent<SpriteRenderer>(out var placeholder)) placeholder.enabled = false;
     }
 
-    private void ReadBattleEncounterConfig()
+    private void ReadBattleEncounterConfig(string location)
     {
         const string key = "battle_encounter";
-        const string prefix = key + "_";
         battleEncounters.Clear();
         nextBattleEncounter = 0;
 
-        bool hasEncounterConfig = false;
-        var config = ConfigLoader.Instance;
-        if (config != null)
-        {
-            foreach (var entry in config.metaConf)
-            {
-                int order = 0;
-                if (entry.Key != key && (!entry.Key.StartsWith(prefix, StringComparison.Ordinal) ||
-                    !int.TryParse(entry.Key.Substring(prefix.Length), out order) || order < 1))
-                    continue;
-
-                hasEncounterConfig = true;
-                var encounter = entry.Value;
-                var roster = encounter.stringVal.Trim();
-                if (roster.Length == 0 || roster == "x" || float.IsNaN(encounter.val) || float.IsInfinity(encounter.val))
-                    continue;
-
-                var ids = roster.Split(',', StringSplitOptions.RemoveEmptyEntries);
-                if (ids.Length > 0) battleEncounters.Add((encounter.val, order, ids));
-            }
-        }
+        bool found = location != null && AddBattleEncounters($"{key}_{location}");
+        if (!found) found = AddBattleEncounters(key);
 
         // Older configs still use the scene marker and the original roster.
-        if (!hasEncounterConfig && battleEncounterTrigger != null)
+        if (!found && battleEncounterTrigger != null)
             battleEncounters.Add((battleEncounterTrigger.position.x, 0, new[] { "cultist_boss" }));
 
         battleEncounters.Sort((left, right) =>
@@ -2203,6 +2317,32 @@ public class MainCycleDark : MonoBehaviour
             int byPosition = left.X.CompareTo(right.X);
             return byPosition != 0 ? byPosition : left.Order.CompareTo(right.Order);
         });
+    }
+
+    private bool AddBattleEncounters(string key)
+    {
+        var config = ConfigLoader.Instance;
+        if (config == null) return false;
+
+        string prefix = key + "_";
+        bool found = false;
+        foreach (var entry in config.metaConf)
+        {
+            int order = 0;
+            if (entry.Key != key && (!entry.Key.StartsWith(prefix, StringComparison.Ordinal) ||
+                !int.TryParse(entry.Key.Substring(prefix.Length), out order) || order < 1))
+                continue;
+
+            found = true;
+            var encounter = entry.Value;
+            var roster = encounter.stringVal?.Trim();
+            if (string.IsNullOrEmpty(roster) || roster == "x" ||
+                float.IsNaN(encounter.val) || float.IsInfinity(encounter.val)) continue;
+
+            var ids = roster.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (ids.Length > 0) battleEncounters.Add((encounter.val, order, ids));
+        }
+        return found;
     }
 
     private void SpawnBattleEnemies(int encounter, float formationOffsetX, bool stageCoffins = false)
@@ -2330,7 +2470,9 @@ public class MainCycleDark : MonoBehaviour
         enemy.main.transform.SetParent(heroes.transform, true);
         enemy.Position = position;
         enemy.SetScale(false);
-        PrepareBattleHeroCanvas(enemy, slot, id == "cultist_boss" ? 1.5f : 1f);
+        float height = id == "corrupted_dragon" ? 1.32f :
+            id == "cultist_boss" || enemy.GetPar("is_boss") > 0 ? 1.5f : 1f;
+        PrepareBattleHeroCanvas(enemy, slot, height);
         AddBattleHeroShadow(enemy, slot);
         return enemy;
     }
@@ -2828,6 +2970,8 @@ public class MainCycleDark : MonoBehaviour
     
     public void HandleBack()
     {
+        selectedBattleLocation = null;
+        infoBattle.SetActive(false);
         Transitioner.instance.Simple(map, null, null);
     }
 

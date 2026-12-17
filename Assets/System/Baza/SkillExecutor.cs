@@ -571,7 +571,8 @@ public class SkillExecutor : MonoBehaviour
     }
 
     internal static bool IsDarkHeroUltimate(string id) =>
-        id == AssassinUltimate || id == WarriorUltimate || id == "ult_mage";
+        id == AssassinUltimate || id == WarriorUltimate || id == "ult_mage" ||
+        (id != null && id.StartsWith("ult_cast_", StringComparison.Ordinal));
 
     internal static (int Count, bool SplitsDamage, bool IsAreaSweep) GetSkillHitPattern(RObj skill)
     {
