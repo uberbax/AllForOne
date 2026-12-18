@@ -825,10 +825,12 @@ public class MainCycleDark : MonoBehaviour
         {
             if (battleEntryInProgress) return;
 
-            var battleObjects = new List<GameObject> { backs, heroes, battleUI };
-            battleObjects.AddRange(battleBgs);
-            battleEntryInProgress = true;
             string location = selectedBattleLocation;
+            SelectBattleBackground(location);
+            var battleObjects = new List<GameObject> { backs, heroes };
+            battleObjects.AddRange(battleBgs);
+            battleObjects.Add(battleUI);
+            battleEntryInProgress = true;
             Transitioner.instance.Simple(map, battleObjects,
                 end: () => battleEntryInProgress = false,
                 toDeactivate: toDeactiv,
@@ -843,6 +845,9 @@ public class MainCycleDark : MonoBehaviour
     private sealed class BattleLocation
     {
         public string id;
+        [Tooltip("Editable scene background. When assigned, its own layers replace the legacy sprite overrides below.")]
+        public GameObject backgroundRoot;
+        public GameObject finaleMarker;
         public Sprite sky;
         public Sprite distant;
         public Sprite distantContinue;
@@ -865,6 +870,18 @@ public class MainCycleDark : MonoBehaviour
     private BattleLocation FindBattleLocation(string id) =>
         id == null ? null : Array.Find(battleLocations, entry => entry != null && entry.id == id);
 
+    private void SelectBattleBackground(string id)
+    {
+        // Select while the shared parent is still hidden. Only this location starts its effects.
+        var selected = FindBattleLocation(id)?.backgroundRoot;
+        if (!selected) selected = FindBattleLocation("graveyard")?.backgroundRoot;
+        foreach (var location in battleLocations)
+        {
+            var root = location?.backgroundRoot;
+            if (root) root.SetActive(root == selected);
+        }
+    }
+
     private void ApplyBattleLocation(string id)
     {
         // Graveyard uses the original background and props from the scene.
@@ -876,7 +893,12 @@ public class MainCycleDark : MonoBehaviour
             return;
         }
 
-        // Custom scenery lives under the same parallax targets as the outdoor sprites.
+        if (location.hiddenSprites != null)
+            foreach (var item in location.hiddenSprites)
+                if (item != null) SwapBattleLayer(item.transform, null);
+        if (location.backgroundRoot) return;
+
+        // Compatibility for scenes still using the original shared background.
         if (location.scenery != null)
             foreach (var item in location.scenery)
             {
@@ -884,10 +906,6 @@ public class MainCycleDark : MonoBehaviour
                 battleLocationActivatedLayers.Add(item);
                 item.SetActive(true);
             }
-        if (location.hiddenSprites != null)
-            foreach (var item in location.hiddenSprites)
-                if (item != null) SwapBattleLayer(item.transform, null);
-
         foreach (var background in battleBgs)
         {
             if (background == null) continue;
@@ -1329,8 +1347,17 @@ public class MainCycleDark : MonoBehaviour
     private void CreateBattleFogWake()
     {
         ParticleSystemRenderer source = null;
+        foreach (var location in battleLocations)
+        {
+            var root = location?.backgroundRoot;
+            if (!root || !root.activeInHierarchy) continue;
+            var fog = root.transform.Find("BACKGROUND-BATTLE/Layer Fog/Ground Fog");
+            if (fog) source = fog.GetComponent<ParticleSystemRenderer>();
+            break;
+        }
         foreach (var background in battleBgs)
         {
+            if (source != null && source.sharedMaterial != null) break;
             if (background == null) continue;
             var groundFog = background.transform.Find("Layer Fog/Ground Fog");
             if (groundFog != null && groundFog.TryGetComponent(out source) && source.sharedMaterial != null) break;
@@ -1829,15 +1856,18 @@ public class MainCycleDark : MonoBehaviour
             return;
         }
         wonBattleEncounters++;
-        if (battleFinaleMarker != null && CanOpenBattleFinale)
+        var entrance = Array.Find(battleLocations, location =>
+            location?.backgroundRoot && location.backgroundRoot.activeInHierarchy && location.finaleMarker);
+        var marker = entrance != null ? entrance.finaleMarker : battleFinaleMarker;
+        if (marker != null && CanOpenBattleFinale)
         {
-            var surface = battleFinaleMarker.GetComponentInParent<SpriteRenderer>();
-            if (surface != null && battleFinaleMarker.TryGetComponent<Canvas>(out var markerCanvas))
+            var surface = marker.GetComponentInParent<SpriteRenderer>();
+            if (surface != null && marker.TryGetComponent<Canvas>(out var markerCanvas))
             {
                 markerCanvas.sortingLayerID = surface.sortingLayerID;
                 markerCanvas.sortingOrder = surface.sortingOrder + 1;
             }
-            battleFinaleMarker.SetActive(true);
+            marker.SetActive(true);
         }
         if (stageEncounterHasCultistBoss) DarkQuestList.Complete(DarkQuestList.Cultist);
         AwardStageExperience(stageEncounterHasBoss ? 100 : 50);
@@ -2134,6 +2164,8 @@ public class MainCycleDark : MonoBehaviour
         ResetBattleDefeat();
         wonBattleEncounters = 0;
         if (battleFinaleMarker != null) battleFinaleMarker.SetActive(false);
+        foreach (var location in battleLocations)
+            if (location?.finaleMarker && location.finaleMarker.activeSelf) location.finaleMarker.SetActive(false);
         if (battleFinalePopup != null) battleFinalePopup.SetActive(false);
         StopStageCombat();
         HideBattleAnnouncement();

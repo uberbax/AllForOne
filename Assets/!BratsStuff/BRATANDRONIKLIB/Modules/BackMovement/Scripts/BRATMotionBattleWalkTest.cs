@@ -36,11 +36,13 @@ namespace BRATANDRONIKLIB
 
         private void Update()
         {
-            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow))
-                MoveForward(Time.unscaledDeltaTime);
+            bool right = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            bool left = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
+            if (left != right)
+                Move(right ? 1 : -1, Time.unscaledDeltaTime);
         }
 
-        private void MoveForward(float deltaTime)
+        private void Move(int direction, float deltaTime)
         {
             if (!movementCamera || !movementCamera.isActiveAndEnabled)
                 return;
@@ -54,7 +56,7 @@ namespace BRATANDRONIKLIB
                 }
             }
 
-            TravelX += speed * deltaTime;
+            TravelX += direction * speed * deltaTime;
             ApplyTravel();
         }
 
